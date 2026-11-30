@@ -1,6 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
 import type { Role } from '@rupashree/shared';
+import { assertRlsBoundary as assertRlsRoleBoundary } from '../runtime-config';
 import { makePool } from './pool';
 
 export type SessionUser = {
@@ -27,6 +28,31 @@ export class DbService implements OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     await this.app.end();
     if (this.admin !== this.app) await this.admin.end();
+  }
+
+  async assertRlsBoundary(): Promise<void> {
+    const app = await this.app.query<{ role: string; rolsuper: boolean; rolbypassrls: boolean }>(
+      'SELECT current_user AS role, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user',
+    );
+    const admin = await this.admin.query<{ role: string }>('SELECT current_user AS role');
+    const appRow = app.rows[0];
+    const adminRow = admin.rows[0];
+    if (!appRow || !adminRow) {
+      throw new Error('RLS check failed: could not read the current Postgres role from both pools');
+    }
+    try {
+      assertRlsRoleBoundary({
+        appRole: appRow.role,
+        adminRole: adminRow.role,
+        appSuperuser: appRow.rolsuper,
+        appBypassRls: appRow.rolbypassrls,
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `${reason}. Set DATABASE_URL to the restricted "rupashree_app" role and DATABASE_ADMIN_URL to the table owner.`,
+      );
+    }
   }
 
   async asUser<T>(user: SessionUser, fn: (client: PoolClient) => Promise<T>): Promise<T> {

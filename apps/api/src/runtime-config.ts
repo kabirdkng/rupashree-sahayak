@@ -5,6 +5,42 @@ export const SAMPLE_JWT_SECRETS = [
   'put-a-long-random-string-here',
 ];
 
+/** Split a comma-separated allow-list, trimming blanks and dropping duplicates. */
+export function parseOrigins(value: string | undefined): string[] {
+  if (!value) return [];
+  const origins = new Set<string>();
+  for (const part of value.split(',')) {
+    const origin = part.trim();
+    if (origin) origins.add(origin);
+  }
+  return [...origins];
+}
+
+export type RlsBoundary = {
+  appRole: string;
+  adminRole: string;
+  appSuperuser: boolean;
+  appBypassRls: boolean;
+};
+
+/**
+ * Refuse to start when the app pool could bypass row-level security. The app pool must be a
+ * different, non-superuser role without BYPASSRLS; otherwise block isolation is not enforced.
+ */
+export function assertRlsBoundary(input: RlsBoundary): void {
+  if (input.appRole === input.adminRole) {
+    throw new Error(
+      'RLS is not enforced: DATABASE_URL and DATABASE_ADMIN_URL must use different Postgres roles',
+    );
+  }
+  if (input.appSuperuser) {
+    throw new Error('RLS is not enforced: the app role must not be a superuser');
+  }
+  if (input.appBypassRls) {
+    throw new Error('RLS is not enforced: the app role must not have BYPASSRLS');
+  }
+}
+
 export function assertRuntimeConfig(env: NodeJS.ProcessEnv = process.env): void {
   if (env.NODE_ENV !== 'production') return;
   const secret = env.JWT_SECRET ?? '';
