@@ -25,7 +25,7 @@ Built by Kabir Hossain for the Kenpath Technologies take-home (Full Stack AI Eng
 2. Untick one document so a hard check fails. Tap **খসড়া চাই** to draft the Bangla return slip, edit it, then **আবেদন গ্রহণ করুন** (with a written reason) or **ফেরত দিন**.
 3. On an accepted file, choose the enquiry officer and tap **এনকোয়ারিতে পাঠান**.
 4. Sign out and sign in as `enquiry`. Open **ছবি রানী**, type a few lines of field notes, tap **নোট থেকে খসড়া বানান**, confirm every Yes/No yourself, fill five witnesses, and submit.
-5. Sign in as `bdo`. Open **রেবা মজুমদার**, ask for a shorter summary, then **অনুমোদন করুন**, **নামঞ্জুর করুন**, or **এনকোয়ারিতে ফেরত**. The flags are rule output, not model output.
+5. Sign in as `bdo`. Open **ফাতেমা খাতুন**, ask for a shorter summary, and **অনুমোদন করুন**. Then open **রেবা মজুমদার** to see a flagged file: sanctioning it needs a written note, or **নামঞ্জুর করুন** / **এনকোয়ারিতে ফেরত** use the same controls. The flags are rule output, not model output.
 6. Open **ইতিহাস** on the file and **হিসাব** in the header: append-only timeline, on-time payment rate, step medians, backlog, and AI keep/edit/ignore counts.
 
 The AI buttons use the hosted model key. If the model is off, times out, or fails a guard, the authored Bangla copy appears instead and the same buttons still work.
@@ -238,7 +238,7 @@ If a default host port is taken, change `POSTGRES_PORT`/`REDIS_PORT` and update 
 
 `NEXT_PUBLIC_API_URL` is read when the web app is built. For `pnpm dev`, the Next config loads the root `.env`.
 
-In production the API exits on startup unless `JWT_SECRET` is at least 32 characters and is not a sample (`change-me`, `change-me-to-a-long-random-string`, or `put-a-long-random-string-here`). Production also requires `APP_DB_PASSWORD`. Docker Compose reads `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` from the environment and does not fill them in.
+In production the API exits on startup unless `JWT_SECRET` is at least 32 characters and is not a sample (`change-me`, `change-me-to-a-long-random-string`, or `put-a-long-random-string-here`). Production also requires `APP_DB_PASSWORD` and one or more exact HTTPS `WEB_ORIGIN` values; HTTP origins and `*` are refused. Docker Compose reads `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` from the environment and does not fill them in. The local Compose file sets `NODE_ENV=development` so the localhost HTTP origin remains valid.
 
 Tests:
 

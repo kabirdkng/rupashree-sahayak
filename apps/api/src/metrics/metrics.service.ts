@@ -1,11 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  daysBetween,
-  median,
-  paymentDeadline,
-  todayISO,
-  type AppState,
-} from '@rupashree/shared';
+import { daysBetween, median, paymentDeadline, todayISO, type AppState } from '@rupashree/shared';
 import { DbService, type SessionUser } from '../db/db.service';
 import { forbidden } from '../http';
 import { kolkataDay } from '../applications/present';
@@ -27,6 +21,9 @@ const RETURN_LABELS: Record<string, string> = {
   unmarried: 'অবিবাহিত নন',
   first_marriage: 'প্রথম বিয়ে নয়',
   bank: 'অ্যাকাউন্ট বা IFSC ঠিক নয়',
+  withdrawn: 'আবেদনকারী নিজে ফেরত চেয়েছেন',
+  duplicate: 'আবেদন দুইবার জমা পড়েছে',
+  other: 'অন্য কারণ',
 };
 
 @Injectable()
@@ -39,13 +36,30 @@ export class MetricsService {
     }
     const today = todayISO();
     const data = await this.db.asUser(user, async (client) => {
-      const apps = await client.query(`SELECT id, state, marriage_date, received_on, created_at FROM applications`);
-      const events = await client.query(`SELECT application_id, type, to_state, created_at FROM application_events ORDER BY created_at`);
+      const apps = await client.query(
+        `SELECT id, state, marriage_date, received_on, created_at FROM applications`,
+      );
+      const events = await client.query(
+        `SELECT application_id, type, to_state, created_at FROM application_events ORDER BY created_at`,
+      );
       const decisions = await client.query(`SELECT reasons FROM decisions WHERE action = 'RETURN'`);
-      const suggestions = await client.query(`SELECT guard_result, outcome FROM ai_suggestions WHERE guard_result <> 'PENDING'`);
+      const suggestions = await client.query(
+        `SELECT guard_result, outcome FROM ai_suggestions WHERE guard_result <> 'PENDING'`,
+      );
       return {
-        apps: apps.rows as Array<{ id: string; state: AppState; marriage_date: string; received_on: string; created_at: Date }>,
-        events: events.rows as Array<{ application_id: string; type: string; to_state: string | null; created_at: Date }>,
+        apps: apps.rows as Array<{
+          id: string;
+          state: AppState;
+          marriage_date: string;
+          received_on: string;
+          created_at: Date;
+        }>,
+        events: events.rows as Array<{
+          application_id: string;
+          type: string;
+          to_state: string | null;
+          created_at: Date;
+        }>,
         decisions: decisions.rows as Array<{ reasons: { ids?: string[] } | null }>,
         suggestions: suggestions.rows as Array<{ guard_result: string; outcome: string | null }>,
       };
@@ -57,7 +71,8 @@ export class MetricsService {
     for (const event of data.events) {
       if (!event.to_state) continue;
       const perApp = firstEntry.get(event.application_id) ?? new Map<string, string>();
-      if (!perApp.has(event.to_state)) perApp.set(event.to_state, kolkataDay(event.created_at, today));
+      if (!perApp.has(event.to_state))
+        perApp.set(event.to_state, kolkataDay(event.created_at, today));
       firstEntry.set(event.application_id, perApp);
       if (event.type === 'MARK_PAID') {
         const app = data.apps.find((item) => item.id === event.application_id);
@@ -102,7 +117,15 @@ export class MetricsService {
       }
     }
 
-    const ai = { passed: 0, fallback: 0, failed: 0, accepted: 0, edited: 0, ignored: 0, pendingOutcome: 0 };
+    const ai = {
+      passed: 0,
+      fallback: 0,
+      failed: 0,
+      accepted: 0,
+      edited: 0,
+      ignored: 0,
+      pendingOutcome: 0,
+    };
     for (const suggestion of data.suggestions) {
       if (suggestion.guard_result === 'PASSED') ai.passed += 1;
       else if (suggestion.guard_result === 'FALLBACK') ai.fallback += 1;
@@ -121,12 +144,32 @@ export class MetricsService {
         pct: decided ? Math.round((onTime / decided) * 100) : null,
       },
       medianDays: [
-        { id: 'receiptToEnquiry', labelBn: 'পাওয়া থেকে এনকোয়ারি', days: median(spans.receiptToEnquiry) },
-        { id: 'enquiryToReport', labelBn: 'এনকোয়ারি থেকে রিপোর্ট', days: median(spans.enquiryToReport) },
-        { id: 'reportToDecision', labelBn: 'রিপোর্ট থেকে সিদ্ধান্ত', days: median(spans.reportToDecision) },
-        { id: 'sanctionToPayment', labelBn: 'অনুমোদন থেকে পেমেন্ট', days: median(spans.sanctionToPayment) },
+        {
+          id: 'receiptToEnquiry',
+          labelBn: 'পাওয়া থেকে এনকোয়ারি',
+          days: median(spans.receiptToEnquiry),
+        },
+        {
+          id: 'enquiryToReport',
+          labelBn: 'এনকোয়ারি থেকে রিপোর্ট',
+          days: median(spans.enquiryToReport),
+        },
+        {
+          id: 'reportToDecision',
+          labelBn: 'রিপোর্ট থেকে সিদ্ধান্ত',
+          days: median(spans.reportToDecision),
+        },
+        {
+          id: 'sanctionToPayment',
+          labelBn: 'অনুমোদন থেকে পেমেন্ট',
+          days: median(spans.sanctionToPayment),
+        },
       ],
-      backlog: [...backlogMap.entries()].map(([state, value]) => ({ state, count: value.count, oldestDays: value.oldest })),
+      backlog: [...backlogMap.entries()].map(([state, value]) => ({
+        state,
+        count: value.count,
+        oldestDays: value.oldest,
+      })),
       returnReasons: [...reasonCounts.entries()]
         .map(([id, count]) => ({ id, labelBn: RETURN_LABELS[id] ?? id, count }))
         .sort((a, b) => b.count - a.count),

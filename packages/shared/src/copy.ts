@@ -30,7 +30,16 @@ export const RETURN_SENTENCES: Record<string, string> = {
 };
 
 export function authoredReturnSlip(reasonIds: string[]): { paragraphs: string[]; textBn: string } {
-  const lines = reasonIds.map((id) => RETURN_SENTENCES[id]).filter((line): line is string => Boolean(line));
+  const lines = reasonIds
+    .map((id) => RETURN_SENTENCES[id])
+    .filter((line): line is string => Boolean(line));
+  const administrative =
+    reasonIds.length > 0 &&
+    reasonIds.every((id) => id === 'withdrawn' || id === 'duplicate' || id === 'other');
+  if (administrative) {
+    const paragraphs = lines.length ? lines : ['আবেদনটি ফেরত দেওয়া হচ্ছে।'];
+    return { paragraphs, textBn: paragraphs.join('\n\n') };
+  }
   const paragraphs = [
     'আপনার রূপশ্রীর আবেদন এখন ফেরত যাচ্ছে। নিচের জিনিসগুলো গুছিয়ে আবার ব্লক অফিসে আসুন।',
     lines.length ? lines.join(' ') : 'কাগজপত্র মিলিয়ে আবার আসুন।',
@@ -88,7 +97,8 @@ export function authoredCaseSummary(input: SummaryInput): string {
   const money = formatBnAmount(input.income);
   const grant = formatBnAmount(GRANT_AMOUNT);
   let time = `পেমেন্টে এখনও ${formatBnNumber(input.daysLeft)} দিন আছে।`;
-  if (input.daysLeft < 0) time = `পেমেন্টের সময় ${formatBnNumber(Math.abs(input.daysLeft))} দিন আগেই শেষ।`;
+  if (input.daysLeft < 0)
+    time = `পেমেন্টের সময় ${formatBnNumber(Math.abs(input.daysLeft))} দিন আগেই শেষ।`;
   else if (input.daysLeft === 0) time = 'পেমেন্টের শেষ দিন আজ।';
   else if (input.daysLeft <= 7) time = `পেমেন্টে মাত্র ${formatBnNumber(input.daysLeft)} দিন বাকি।`;
 
