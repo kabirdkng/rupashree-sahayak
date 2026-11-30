@@ -9,7 +9,7 @@ test('security headers are set on every route and CSP is enforced', async ({ req
   expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
   expect(headers['x-frame-options']).toBe('DENY');
   expect(headers['permissions-policy']).toBe(
-    'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'camera=(), microphone=(self), geolocation=(), payment=(), usb=()',
   );
   expect(headers['cross-origin-opener-policy']).toBe('same-origin');
   expect(headers['cross-origin-resource-policy']).toBe('same-origin');

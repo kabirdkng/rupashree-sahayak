@@ -391,3 +391,25 @@ a.card:active {
   font-size: 15px;
   color: var(--muted);
 }
+.notes-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.mic-btn {
+  min-height: 48px;
+  background: #fff;
+}
+.mic-btn.listening {
+  background: var(--danger);
+  border-color: #5c0d0d;
+  color: #fff;
+}
+.interim {
+  background: #fff6d8;
+  border-left: 4px solid #7a3e00;
+  padding: 8px 10px;
+  margin: 8px 0;
+}

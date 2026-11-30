@@ -1,10 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ENQUIRY_POINTS } from '@rupashree/shared';
 import { api, shouldKeepInOutbox } from '@/lib/api';
 import { clearDraft, enqueueOutbox, loadDraft, removeOutbox, saveDraft } from '@/lib/offline';
 import { loadSession } from '@/lib/session';
+import {
+  appendSpeechText,
+  speechErrorMessage,
+  speechRecognitionConstructor,
+  type SpeechRecognitionLike,
+} from '@/lib/speech';
 import type { CaseDetail, EnquiryDraft, Suggestion, Witness } from '@/lib/types';
 import { askSuggestion, guardNote } from './suggest';
 
@@ -22,6 +28,11 @@ export function EnquiryForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [offlineNote, setOfflineNote] = useState('');
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [speechError, setSpeechError] = useState('');
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +54,14 @@ export function EnquiryForm({
       cancelled = true;
     };
   }, [app.id, app.enquiryDraft]);
+
+  useEffect(() => {
+    setSpeechSupported(Boolean(speechRecognitionConstructor()));
+    return () => {
+      recognitionRef.current?.abort();
+      recognitionRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!draft) return;
@@ -80,6 +99,66 @@ export function EnquiryForm({
       setError(reason instanceof Error ? reason.message : 'খসড়া আসেনি।');
     } finally {
       setBusy(false);
+    }
+  }
+
+  function toggleMic() {
+    setSpeechError('');
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
+    const Recognition = speechRecognitionConstructor();
+    if (!Recognition) {
+      setSpeechError('এই ব্রাউজারে মাইক দিয়ে লেখা নেই। নোট টাইপ করে নিন।');
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = 'bn-IN';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => {
+      setListening(true);
+      setSpeechError('');
+    };
+    recognition.onresult = (event) => {
+      let finalText = '';
+      let interimText = '';
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        const text = result[0]?.transcript ?? '';
+        if (result.isFinal) finalText += ` ${text}`;
+        else interimText += ` ${text}`;
+      }
+      if (finalText.trim()) {
+        setDraft((current) =>
+          current
+            ? { ...current, notesText: appendSpeechText(current.notesText ?? '', finalText) }
+            : current,
+        );
+      }
+      setInterim(interimText.trim());
+    };
+    recognition.onerror = (event) => {
+      const message = speechErrorMessage(event.error);
+      if (message) setSpeechError(message);
+      setInterim('');
+    };
+    recognition.onend = () => {
+      setListening(false);
+      setInterim('');
+      recognitionRef.current = null;
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setSpeechError('মাইক চালু করা যায়নি। আবার চেষ্টা করুন, বা নোট টাইপ করুন।');
     }
   }
 
@@ -201,6 +280,34 @@ export function EnquiryForm({
           onChange={(event) => patch({ ...draft, notesText: event.target.value })}
         />
       </label>
+      <div className="notes-tools">
+        <button
+          className={`btn mic-btn ${listening ? 'listening' : ''}`}
+          type="button"
+          data-testid="notes-mic"
+          aria-pressed={listening}
+          aria-describedby="speech-hint"
+          disabled={busy || !speechSupported}
+          onClick={toggleMic}
+        >
+          {listening ? 'শোনা বন্ধ করুন' : 'মাইক দিয়ে বলুন'}
+        </button>
+        <span id="speech-hint" className="hint">
+          {speechSupported
+            ? 'বাংলায় বলুন; ব্রাউজার কথা লিখে নোটে যোগ করবে। এই অ্যাপ অডিও সংরক্ষণ করে না।'
+            : 'এই ব্রাউজারে মাইক দিয়ে লেখা নেই। নোট টাইপ করে নিন।'}
+        </span>
+      </div>
+      {interim && (
+        <p className="interim" aria-live="polite">
+          শুনছি: {interim}
+        </p>
+      )}
+      {speechError && (
+        <div className="banner bad" role="alert">
+          {speechError}
+        </div>
+      )}
       <button className="btn" type="button" disabled={busy} onClick={() => void structure()}>
         নোট থেকে খসড়া বানান
       </button>
