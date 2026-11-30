@@ -146,7 +146,8 @@ function isSingleDate(slice: string): boolean {
 }
 
 function isIndianAmount(slice: string): boolean {
-  return /^\d{1,2}(,\d{2})*,\d{3}$/.test(slice);
+  if (!/^\d{1,2}(,\d{2})*,\d{3}$/.test(slice)) return false;
+  return slice.replace(/,/g, '').length <= 9;
 }
 
 function isFinancialYear(slice: string): boolean {
@@ -169,14 +170,23 @@ function isTime(slice: string): boolean {
   return hour <= 23 && minute <= 59;
 }
 
+function isPin(slice: string): boolean {
+  return /^\d{6}$/.test(slice);
+}
+
 function isSafePart(slice: string): boolean {
   return isSingleDate(slice)
     || isIndianAmount(slice)
     || isFinancialYear(slice)
     || isYear(slice)
-    || /^\d{6}$/.test(slice)
+    || isPin(slice)
     || isTime(slice)
     || /^\d{3}\/\d{4}-\d{2}$/.test(slice);
+}
+
+/** A pin, a year, or a time. A pin beside one of these is not kept. */
+function hidesNeighborPin(slice: string): boolean {
+  return isPin(slice) || isYear(slice) || isFinancialYear(slice) || isTime(slice);
 }
 
 /** A date, a pair of dates, or this app's application number. */
@@ -320,13 +330,23 @@ function toOriginal(span: { from: number; to: number }, map: Normalised): [numbe
   return [map.start[span.from], map.end[span.to - 1]];
 }
 
+function pieceIsSafe(parts: Array<{ text: string }>, index: number): boolean {
+  const text = parts[index].text;
+  if (isPin(text)) {
+    const left = parts[index - 1]?.text;
+    const right = parts[index + 1]?.text;
+    if ((left && hidesNeighborPin(left)) || (right && hidesNeighborPin(right))) return false;
+  }
+  return isSafePart(text);
+}
+
 /** Spans inside a run that are not a date, an amount, a year, a pin, or a time. Null keeps the whole run. */
 function unsafeWithinRun(slice: string, digits: number): Array<[number, number]> | null {
   if (isAllowedRun(slice)) return null;
-  if (digits >= 10 && digits <= 12 && /^[\d ]+$/.test(slice) && slice.includes(' ')) return [[0, slice.length]];
+  if (digits >= 10 && digits <= 18 && /^[\d ]+$/.test(slice) && slice.includes(' ')) return [[0, slice.length]];
   const parts = splitRun(slice);
   if (!parts) return [[0, slice.length]];
-  const unsafe = parts.filter((part) => !isSafePart(part.text));
+  const unsafe = parts.filter((_part, index) => !pieceIsSafe(parts, index));
   if (unsafe.length === parts.length) return [[0, slice.length]];
   return unsafe.map((part) => [part.from, part.to]);
 }
@@ -334,8 +354,10 @@ function unsafeWithinRun(slice: string, digits: number): Array<[number, number]>
 /**
  * Remove long numbers and voter-card numbers.
  * Digits in any script count, and line breaks count as joins.
- * A real date, a rupee amount, a year, a pin, or a time can stay when the run
- * splits cleanly into those. An application number stays too.
+ * A real date, an Indian amount of at most 9 digits, a year, a pin, or a time
+ * can stay when the run splits cleanly into those. A pin beside a pin, a year,
+ * or a time does not stay. A spaced run of 10 to 18 digits is removed whole.
+ * An application number stays too.
  */
 export function redactSensitiveNumbers(text: string): string {
   const map = normalise(text);

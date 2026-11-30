@@ -155,6 +155,7 @@ describe('what is sent to the model', () => {
     ['digits across CRLF', '1234\r\n5678\r\n9012'],
     ['digits across a unicode line separator', '1234\u20285678\u20289012'],
     ['a fake comma grouping', '1234,5678,9012'],
+    ['an Indian amount of 10 digits', '1,23,45,67,890'],
   ] as const;
 
   it.each(hidden)('redacts %s', (_label, raw) => {
@@ -179,9 +180,25 @@ describe('what is sent to the model', () => {
     ['an amount and a financial year', '₹1,20,000 (2025-26)', ['1,20,000', '2025-26']],
     ['two dates with a comma', '18/01/2027, 19/01/2027', ['18/01/2027', '19/01/2027']],
     ['two Bangla times', '১০:৩০, ১২:৪৫', ['১০:৩০', '১২:৪৫']],
+    ['a 9-digit Indian amount', 'টাকা 12,34,56,789।', ['12,34,56,789']],
+    ['a pin beside a date', '18/01/2027 741235', ['18/01/2027', '741235']],
   ])('keeps %s', (_label, text, parts) => {
     const redacted = redactSensitiveNumbers(text);
     for (const part of parts) expect(redacted).toContain(part);
     expect(redacted).not.toContain('[বাদ]');
+  });
+
+  it.each([
+    ['a pin beside a year', 'পিন 741235, 2026 সাল।', ['741235'], ['2026']],
+    ['a pin beside a financial year', 'পিন 741235 (2025-26)।', ['741235'], ['2025-26']],
+    ['a pin beside a time', 'সময় 741235 10:30 এ।', ['741235'], ['10:30']],
+    ['two pins beside each other', 'পিন 741235, 741236।', ['741235', '741236'], []],
+    ['a 13-digit spaced run', 'নম্বর 1234567 2026 12 শেষ।', ['1234567', '2026', '12'], []],
+    ['an 18-digit spaced run', 'নম্বর 123456 2026 12345678 শেষ।', ['123456', '2026', '12345678'], []],
+  ])('drops %s and keeps the neighbour', (_label, text, gone, kept) => {
+    const redacted = redactSensitiveNumbers(text);
+    for (const part of gone) expect(redacted).not.toContain(part);
+    for (const part of kept) expect(redacted).toContain(part);
+    expect(redacted).toContain('[বাদ]');
   });
 });
