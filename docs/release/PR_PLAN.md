@@ -28,17 +28,17 @@ reviewable, has a single concern, and names the test that proves it. P0/P1 label
 | **4** | `pr/e2e-coverage` | Playwright coverage for return/override, isolation, enquiry validation, risky sanction | `apps/web/e2e/**` | E2E on mobile Bangla journey | Pilot | Merged |
 | **5** | `pr/security-headers` | Static security headers + report-only CSP; header E2E | `apps/web/next.config.ts`, `apps/web/src/app/csp-report/route.ts`, `apps/web/e2e/headers.spec.ts`, docs | Header smoke + Playwright request | Pilot | Merged |
 | **6** | `pr/csp-strict` | Nonce middleware, inline-style removal, enforced CSP | `apps/web/src/middleware.ts`, components, `globals.css`, tests | CSP report-only → enforce; Lighthouse | Pilot/100 | Deferred |
-| **7** | `pr/cookie-session` | `HttpOnly` session cookie, CSRF/origin check, server-side auth | API auth, web session/middleware, tests | Login/logout/expiry/CSRF | Pilot | In review |
-| **8** | `pr/login-throttle` | Login rate limit and lockout (in-memory) | `apps/api/src/auth/login-throttle.service.ts`, `auth.controller.ts`, `main.ts`, `app.module.ts`, `http-exception.filter.ts`, tests | 5 bad logins → 429; success resets; separate keys | Pilot | In review |
+| **7** | `pr/cookie-session` | `HttpOnly` session cookie, CSRF/origin check, same-origin `/api` proxy | API auth, web session/middleware, tests | Login/logout/expiry/CSRF/cookie proxy | Pilot | Merged |
+| **8** | `pr/login-throttle` | Login rate limit and lockout (in-memory) | `apps/api/src/auth/login-throttle.service.ts`, `auth.controller.ts`, `main.ts`, `app.module.ts`, `http-exception.filter.ts`, tests | 5 bad logins → 429; success resets; separate keys | Pilot | Merged |
 
-PRs 6–8 are deliberately not in the first release. They change the auth/rendering model
-and need their own review window. Shipping them together with the baseline would make the
-rollback ambiguous.
+PR 6 (strict CSP) is deliberately not in the first release. It changes the rendering model
+and needs its own review window. Shipping it with the auth changes would make the rollback
+ambiguous.
 
 `docs/release/REMAINING_PLAN.md` numbers the login-throttle work as PR 6; in this table it
 is PR 8 because CSP and the cookie session take the earlier slots.
 
-## Verification of the first release (commit `68184ec`)
+## Verification of the first release (commit `9daf0a1`)
 
 | Check | Result |
 |---|---|
@@ -46,13 +46,13 @@ is PR 8 because CSP and the cookie session take the earlier slots.
 | `pnpm typecheck` | pass |
 | `pnpm build` | pass after clearing `apps/web/.next`; web first-load JS 105–140 KB |
 | Shared tests | 102 passed |
-| Web unit tests | 7 passed |
-| API tests | 24 passed, including date validation, serial, RLS, `no-store`, headers on 401 |
-| Playwright | 8 passed on a production build, mobile 390×844, Bangla locale |
+| Web unit tests | 10 passed |
+| API tests | 46 passed, including cookie/logout/throttle, date validation, serial, RLS, `no-store`, headers on 401 |
+| Playwright | 8 passed on a production build through the `/api` proxy, mobile 390×844, Bangla locale |
 | Database | `rupashree_test`, disposable; migrations and seed run |
 | Security headers | six static headers present; CSP report-only; enforced CSP absent |
 | RLS boot | app pool is `rupashree_app`, admin pool is the owner, assertion passes |
-| Known open | cookie session, login throttle, enforced CSP, model quota, live URL, backup/monitoring, pagination |
+| Known open | enforced CSP, model quota, live URL, backup/monitoring, pagination |
 | CI | GitHub Actions removed; Vercel preview build runs lint, typecheck, shared/web unit tests, and Next build |
 | Production | Vercel initial production deployment is SSO-protected; future `main` pushes disabled until the API is hosted and `NEXT_PUBLIC_API_URL` is real |
 
@@ -76,6 +76,6 @@ If a PR cannot pass its own test, it does not merge. Do not merge a red gate.
 
 ## First release contents
 
-The first release to `main` is PRs 1–5. It is a **demo/pilot-with-fake-data** release:
-P0s around cookie session, login throttling, and strict CSP remain open and are listed in
-the release gate. The release note must say that plainly.
+The first release to `main` is PRs 1–8. It is a **demo/pilot-with-fake-data** release:
+strict CSP, model quota, and live deployment remain open and are listed in the release
+gate. The release note must say that plainly.

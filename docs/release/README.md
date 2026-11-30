@@ -23,7 +23,7 @@ when a decision needs evidence, not just a rule.
 
 ## Readiness snapshot
 
-First release merged to `main`: `68184ec` (2026-11-30). The merged release contains the
+First release merged to `main`: `9daf0a1` plus the same-origin `/api` proxy commit (2026-11-30). The merged release contains the
 local harness, release pack, build fix, date/receipt correctness, API hardening, security
 headers, and expanded Playwright coverage.
 
@@ -51,7 +51,7 @@ release-candidate run. If `pnpm build` reports a missing `.next/types/.../page.t
 | Target | Verdict | Why |
 |---|---|---|
 | **Demo / take-home review** | **Go** | Workflow, role separation, append-only history, Bangla copy, and model-off fallback are coherent. Lint, typecheck, build, 133 unit/integration tests, and 8 Playwright tests pass. |
-| **Public pilot with fake data** | **Conditional** | Static security headers and RLS boot checks landed, but cookie session, login throttling, enforced CSP, and a backup/monitoring story are still open. |
+| **Public pilot with fake data** | **Conditional** | Cookie session, login throttling, static headers, and RLS boot checks landed. Enforced CSP, model quota, live API hosting, and backup/monitoring remain open. |
 | **Production with real applicant data** | **No-go** | The app is a demo. It needs a DPIA, retention policy, access review, incident process, backup/restore drill, and the remaining P0s before real data. |
 
 ### First release changes
@@ -63,6 +63,9 @@ release-candidate run. If `pnpm build` reports a missing `.next/types/.../page.t
 | R-05 | **P1** | Receipt serial is numeric and grows past 999 without colliding. | Numeric `MAX(substring(...))`, shared receipt helpers; tests. |
 | R-06 | **P1** | Real calendar-date validation; invalid dates return 400, not a Postgres 500. | `isRealISODate`, zod refinement, `validation.e2e.ts`. |
 | R-07 | **P1** | API responses set `Cache-Control: no-store`, `Pragma`, and `Vary`. | `no-store.interceptor.ts`; hardening test covers 401 too. |
+| R-02 | **P0** | Browser session moved to an `HttpOnly` cookie; localStorage keeps only the display user. | `session-cookie.ts`, `session.ts`, cookie E2E. |
+| R-03 | **P0** | Login lockout added: 5 failures / 15 minutes, Bangla 429 with `Retry-After`. | `login-throttle.service.ts`; API test. |
+| Proxy | **P1** | Browser calls `/api` on the web origin; Next proxies to the API so cookies are same-site. | `next.config.ts`, `api.ts`; Playwright journey. |
 | R-10 | **P2** | Production `/health` returns only `{ ok: true }`; local keeps diagnostics. | `health.controller.ts`. |
 | R-11 | **P2** | CORS origins are trimmed, deduped, and empty entries dropped. | `parseOrigins`, unit tests. |
 | R-01 | **P0 partial** | Baseline security headers + report-only CSP landed. Enforcement is still open. | `next.config.ts`, `csp-report/route.ts`, `headers.spec.ts`. |
@@ -72,8 +75,6 @@ release-candidate run. If `pnpm build` reports a missing `.next/types/.../page.t
 | ID | Severity | Finding |
 |---|---|---|
 | R-01 | **P0** | CSP is report-only. A nonce middleware, inline-style removal, and enforced CSP are still needed. |
-| R-02 | **P0** | The JWT is still in `localStorage` for 12 hours. Move to `HttpOnly; Secure; SameSite` cookie. |
-| R-03 | **P0** | Login still has no rate limit, lockout, or backoff. Seeded passwords are public. |
 | R-08 | **P1** | No per-user limit or budget on model calls. |
 | R-09 | **P1** | README still has `[LIVE_URL]`; no live deployment address. |
 | R-12 | **P2** | Enquiry idempotency replay does not compare the payload. |

@@ -16,9 +16,9 @@ data. This plan closes the remaining P0/P1 items in small PRs.
 
 Do not combine 1–3. Each changes a different trust boundary and needs its own rollback.
 
-## PR 6 — Login throttle and model quota
+## PR 6 — Login throttle (done) and model quota (open)
 
-**Priority:** P0 for login, P1 for model.
+**Priority:** P0 for login, P1 for model. **Status:** login throttle merged; model quota open.
 
 **Scope**
 
@@ -38,9 +38,9 @@ Redis/Postgres. Document this in the PR.
 
 **Rollback:** unset the env limits (defaults still apply) or revert the guard.
 
-## PR 7 — Cookie session
+## PR 7 — Cookie session (done)
 
-**Priority:** P0.
+**Priority:** P0. **Status:** merged, including the same-origin `/api` proxy.
 
 **Scope**
 
@@ -57,9 +57,9 @@ Redis/Postgres. Document this in the PR.
 
 **Rollback:** keep the bearer path; revert the web client first, then the API.
 
-## PR 8 — Strict CSP
+## PR 8 — Strict CSP (next)
 
-**Priority:** P0.
+**Priority:** P0. **Status:** report-only headers are live; enforcement is the next PR.
 
 **Scope**
 

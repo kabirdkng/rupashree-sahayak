@@ -19,7 +19,9 @@ export function shouldKeepInOutbox(error: unknown): boolean {
 }
 
 export function apiBase(): string {
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  // Same-origin proxy configured in next.config.ts. The browser never calls the API host
+  // directly, so the session cookie is same-site and CORS is not involved.
+  return '/api';
 }
 
 export async function api<T>(

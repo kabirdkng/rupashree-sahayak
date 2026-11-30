@@ -8,19 +8,12 @@ if (existsSync(rootEnv)) config({ path: rootEnv });
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// The API is a separate origin until the reverse proxy lands, so `connect-src` has to
-// name it. Anything unparseable falls back to same-origin rather than widening the policy.
-function resolveApiOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_API_URL;
-  if (!configured) return "'self'";
-  try {
-    return new URL(configured).origin;
-  } catch {
-    return "'self'";
-  }
-}
-
-const connectSources = Array.from(new Set(["'self'", resolveApiOrigin()])).join(' ');
+// The browser talks to the web origin. Next proxies `/api/*` to the API, so the session
+// cookie is same-site and the CSP can stay `connect-src 'self'`.
+const apiDestination = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(
+  /\/$/,
+  '',
+);
 
 // Report-only until the nonce middleware and inline-style removal land in PR 6. This
 // policy deliberately allows the inline scripts and styles Next emits today; it must not
@@ -31,7 +24,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src ${connectSources}`,
+  "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -67,6 +60,9 @@ const nextConfig: NextConfig = {
   ...(process.env.DOCKER_BUILD === '1' ? { output: 'standalone' as const } : {}),
   outputFileTracingRoot: path.join(__dirname, '../..'),
   eslint: { ignoreDuringBuilds: true },
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: `${apiDestination}/:path*` }];
+  },
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }];
   },
