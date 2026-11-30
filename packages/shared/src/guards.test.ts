@@ -170,6 +170,7 @@ describe('what is sent to the model', () => {
     ['a date pair', 'কাগজ 30-11-2026 01-12-2026 তারিখের।', ['30-11-2026', '01-12-2026']],
     ['a slash date', 'বিয়ে 30/11/2026।', ['30/11/2026']],
     ['an application number', 'আবেদন 001/2026-27 জমা।', ['001/2026-27']],
+    ['a four-digit application number', 'আবেদন 1000/2026-27 জমা।', ['1000/2026-27']],
     ['a Bangla-digit application number', 'আবেদন ০০১/২০২৬-২৭ জমা।', ['০০১/২০২৬-২৭']],
     ['a dotted date', 'বিয়ে 18.01.2027।', ['18.01.2027']],
     ['a Bangla dotted date', 'বিয়ে ১৮.০১.২০২৭।', ['১৮.০১.২০২৭']],

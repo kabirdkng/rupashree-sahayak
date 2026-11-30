@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   DOCUMENT_ITEMS,
   financialYear,
+  formatReceiptNo,
   isOpenState,
+  isRealISODate,
   todayISO,
   type AppState,
 } from '@rupashree/shared';
@@ -13,7 +15,7 @@ import { badRequest, forbidden, notFound } from '../http';
 import { buildDetail } from './detail';
 import { presentListItem, type AppRow } from './present';
 
-const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const dateField = z.string().refine(isRealISODate, 'সঠিক তারিখ নয়।');
 
 export const createApplicationSchema = z.object({
   gpId: z.string().uuid(),
@@ -136,14 +138,16 @@ export class ApplicationsService {
       const fy = financialYear(body.receivedOn);
       // One receipt at a time per block and financial year. A retry inside this
       // transaction cannot see its own unique-violation, so the lock is the serial.
+      // The serial is numeric, so it grows past 999 (1000, 1001, ...) without a
+      // text sort putting "999" above "1000" and reusing a number.
       await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`${user.blockId}:${fy}`]);
       const last = await client.query(
-        `SELECT application_no FROM applications WHERE block_id = $1 AND application_no LIKE $2 ORDER BY application_no DESC LIMIT 1`,
+        `SELECT COALESCE(MAX(substring(application_no from '^[0-9]+')::int), 0) AS max_serial
+         FROM applications WHERE block_id = $1 AND application_no LIKE $2`,
         [user.blockId, `%/${fy}`],
       );
-      const previous = last.rows[0]?.application_no as string | undefined;
-      const serial = previous ? Number(previous.slice(0, 3)) + 1 : 1;
-      const applicationNo = `${String(serial).padStart(3, '0')}/${fy}`;
+      const serial = Number(last.rows[0].max_serial) + 1;
+      const applicationNo = formatReceiptNo(serial, fy);
       const inserted = await client.query(
         `INSERT INTO applications (
           block_id, gp_id, application_no, applicant_name, applicant_dob, groom_name, groom_dob,

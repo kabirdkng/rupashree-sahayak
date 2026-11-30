@@ -181,7 +181,7 @@ function isSafePart(slice: string): boolean {
     || isYear(slice)
     || isPin(slice)
     || isTime(slice)
-    || /^\d{3}\/\d{4}-\d{2}$/.test(slice);
+    || /^\d{3,4}\/\d{4}-\d{2}$/.test(slice);
 }
 
 /** A pin, a year, or a time. A pin beside one of these is not kept. */
