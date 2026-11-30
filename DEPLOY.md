@@ -151,12 +151,12 @@ From a machine with Docker:
 
 ```bash
 cp .env.example .env
-# set JWT_SECRET, and NEXT_PUBLIC_API_URL to the public address of port 4000
+# set JWT_SECRET and the two database passwords; leave NEXT_PUBLIC_API_URL as it is
 docker compose up -d --build
 docker compose run --rm api node apps/api/dist/db/seed.js
 ```
 
-Postgres and Redis come up with the demo passwords from `.env.example`. The API listens on 4000 and the web app on 3000. The web image is built with `DOCKER_BUILD=1`, which is the only place the Next.js standalone output is turned on.
+Postgres and Redis come up with the demo passwords from `.env.example`. The API listens on 4000 and the web app on 3000. The web image is built with `DOCKER_BUILD=1`, which is the only place the Next.js standalone output is turned on. Inside Compose, the web server proxies `/api` to `http://api:4000`; the browser only sees port 3000. Do not reuse the `.env.example` `NEXT_PUBLIC_API_URL=http://localhost:4000` for a container build: inside the web container, that points at itself.
 
 `docker compose up` migrates. It does not seed. Seed is the second command, and it replaces whatever is in the database.
 
