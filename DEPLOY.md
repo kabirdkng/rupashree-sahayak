@@ -11,7 +11,7 @@ Do this on a private machine first if you can. The seed passwords are for a demo
 | Web | Vercel, `https://rupashree-sahayak.vercel.app` | Next.js App Router; browser calls `/api/*` on this origin |
 | API | Existing DigitalOcean droplet, `https://kompact.app/rupashree-api` | NestJS container, path-only Caddy route, no new domain |
 | Database | Neon Postgres | API connects as the restricted `rupashree_app` role; owner runs migrations |
-| Redis | none | Unset `REDIS_URL`, so AI jobs run inline |
+| Redis | existing Kompact Redis, logical DB 1 | `REDIS_URL=redis://redis:6379/1`, `AI_QUEUE=redis`; keys are prefixed `bull:rupashree-ai:*` |
 | Model | OpenAI-compatible | `AI_ENABLED=true` in the demo; the key stays in the droplet env file |
 
 The browser never talks to the API host directly. Next rewrites `/api/:path*` to the API, so the `rupashree_session` cookie stays same-site and CSP stays `connect-src 'self'`. `WEB_ORIGIN` on the API must include the Vercel production origin exactly, or cookie-authenticated writes get a 403.
