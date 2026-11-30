@@ -7,7 +7,7 @@
   "regions": ["bom1"],
   "git": {
     "deploymentEnabled": {
-      "main": false
+      "main": true
     }
   }
 }

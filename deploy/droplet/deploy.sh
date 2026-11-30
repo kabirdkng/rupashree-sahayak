@@ -52,6 +52,9 @@ fi
 
 cd "$APP_DIR"
 
+# The repo is private; use the read-only deploy key even when this runs from systemd.
+export GIT_SSH_COMMAND="ssh -i /opt/rupashree/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+
 echo "deploy: fetching origin"
 GIT_TERMINAL_PROMPT=0 git -C "$REPO_DIR" fetch --prune origin
 git -C "$REPO_DIR" reset --hard "$DEPLOY_REF"
