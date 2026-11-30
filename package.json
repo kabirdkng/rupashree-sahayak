@@ -25,9 +25,7 @@
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d --wait postgres redis && pnpm db:migrate && pnpm db:seed",
     "db:migrate": "pnpm --filter @rupashree/api db:migrate",
-    "db:seed": "pnpm --filter @rupashree/api db:seed",
-    "hooks:install": "node scripts/install-hooks.mjs",
-    "prepare": "node scripts/install-hooks.mjs"
+    "db:seed": "pnpm --filter @rupashree/api db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.16.0",
