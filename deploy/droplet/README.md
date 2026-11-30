@@ -6,7 +6,8 @@ Pilot path for this repo:
 - **API** runs in Docker on the existing droplet, at `https://kompact.app/rupashree-api`.
 - **Caddy** on the droplet (already serving `kompact.app`) adds two path-only routes.
 - **Database** is Neon free (external). No Postgres container here.
-- **Redis** is off. `REDIS_URL` is empty, so AI jobs run inline. `AI_ENABLED=false`.
+- **Redis** uses the existing Kompact Redis container on logical DB 1
+  (`redis://redis:6379/1`, `AI_QUEUE=redis`); no separate service or Upstash cost.
 - **Deploys** run from the `deploy/droplet` bundle: `deploy.sh` for a manual or
   webhook-triggered release, `webhook.mjs` behind systemd for pushes to `main`.
 
@@ -356,8 +357,8 @@ Rotate `WEBHOOK_SECRET` in `/opt/rupashree/webhook.env`, in the GitHub hook conf
 ## 12. Security notes
 
 - **512 MB cap.** `mem_limit: 512m` bounds runtime memory, not build memory. The API is a
-  single NestJS process with two `pg` pools; Redis is off on purpose, so there is no
-  second service to account for.
+  single NestJS process with two `pg` pools and a BullMQ connection to the shared
+  `kompact-redis` service on DB 1.
 - **Path-only exposure.** Caddy publishes only `/rupashree-api/*` and `/rupashree-hook`.
   There is no new hostname, no new certificate, and no direct public API port.
 - **No secrets in git.** `.env` and `webhook.env` are ignored, `0600`, and only placeholders
@@ -366,7 +367,8 @@ Rotate `WEBHOOK_SECRET` in `/opt/rupashree/webhook.env`, in the GitHub hook conf
 - **Webhook trust boundary.** `POST /hook` requires a valid `x-hub-signature-256`
   HMAC-SHA256 over the raw body (timing-safe compare), rejects bodies over 1 MB, accepts
   only `push` on `refs/heads/main`, and logs only event, ref, and commit sha. It binds
-  loopback and is reachable only through Caddy.
+  `0.0.0.0:4002`; UFW allows that port only from `172.18.0.0/16`, and Caddy reaches it at
+  `172.18.0.1:4002`.
 - **Split secrets.** `WEBHOOK_SECRET` lives only in `/opt/rupashree/webhook.env`, read by
   `rupashree-webhook.service`. The API container's `env_file` is `.env`, which no longer
   contains it, so a compromised API process cannot forge webhook deliveries. The reverse is
@@ -376,8 +378,9 @@ Rotate `WEBHOOK_SECRET` in `/opt/rupashree/webhook.env`, in the GitHub hook conf
   host-side checks; it is not reachable from the public interface.
 - **Container user.** The shared `Dockerfile` does not create a non-root user, so the API
   runs as root inside the container. Treat that as a review finding before production.
-- **No Redis.** With `REDIS_URL` empty, suggestions run inline; a restart drops in-flight
-  jobs, which fall back to the authored Bangla copy.
+- **Shared Redis.** `REDIS_URL=redis://redis:6379/1` uses the existing Kompact Redis on a
+  separate logical DB; keys are prefixed `bull:rupashree-ai:*`. If Redis is unavailable,
+  the API falls back to inline jobs and the workflow still runs.
 
 ## 13. Capacity notes
 

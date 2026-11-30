@@ -33,10 +33,17 @@ curl -fsS https://kompact.app/rupashree-api/ready
 - **Logs:** `journalctl -u rupashree-webhook` for deliveries and
   `/opt/rupashree/deploy.log` for the deploy. The bundle is in `deploy/droplet/`.
 
-Redis is currently **not** configured: `REDIS_URL` is empty and AI jobs run inline. The
-app works without it. Upstash for Redis is available through the Vercel Marketplace, but
-the free installation requires a one-time browser acceptance of the Upstash terms; after
-that, add `REDIS_URL` to `/opt/rupashree/.env` and redeploy.
+Redis uses the existing Kompact Redis container on a separate logical database:
+
+```
+REDIS_URL=redis://redis:6379/1
+AI_QUEUE=redis
+```
+
+Keys are prefixed `bull:rupashree-ai:*`, so they do not collide with Kompact's DB 0.
+There is no second Redis service and no Upstash cost. Upstash for Redis remains an option
+through the Vercel Marketplace, but its free install needs a one-time browser terms
+acceptance; after that, replace `REDIS_URL` and redeploy.
 
 ## What you need accounts for
 
