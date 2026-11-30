@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { saveSession } from '@/lib/session';
-import type { Session } from '@/lib/types';
+import type { LoginResult } from '@/lib/types';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -26,8 +26,11 @@ export default function LoginPage() {
     setBusy(true);
     setError('');
     try {
-      const result = await api<Session>('/auth/login', { method: 'POST', body: { username, password } });
-      saveSession(result);
+      const result = await api<LoginResult>('/auth/login', {
+        method: 'POST',
+        body: { username, password },
+      });
+      saveSession({ user: result.user });
       router.replace('/');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ঢুকতে পারিনি।');
@@ -44,13 +47,26 @@ export default function LoginPage() {
         {error && <div className="banner bad">{error}</div>}
         <label className="field">
           <span>ব্যবহারকারীর নাম</span>
-          <input className="full" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} />
+          <input
+            className="full"
+            autoComplete="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
         </label>
         <label className="field">
           <span>পাসওয়ার্ড</span>
-          <input className="full" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          <input
+            className="full"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
         </label>
-        <button className="btn primary block" type="submit" disabled={busy}>ঢুকুন</button>
+        <button className="btn primary block" type="submit" disabled={busy}>
+          ঢুকুন
+        </button>
         <p className="hint">পরীক্ষার অ্যাকাউন্ট: receiver, enquiry, bdo। পাসওয়ার্ড README-তে।</p>
       </form>
     </main>

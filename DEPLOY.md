@@ -61,6 +61,10 @@ PORT=4000
 
 `WEB_ORIGIN` is the web app's origin. Several origins can be comma-separated. The browser calls the API directly, so this has to match.
 
+Login sets the session as an HttpOnly cookie (`rupashree_session`, `SameSite=Lax`, 12 hours) and adds `Secure` when `NODE_ENV=production`. CORS uses `credentials: true` with exactly this origin list, so give the exact scheme, host, and port, with no trailing slash and no `*`. A cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` that carries a foreign `Origin` is rejected with 403. CLI callers using `Authorization: Bearer` are unaffected. Serve both apps over HTTPS in production; a `Secure` cookie is not sent over plain HTTP. The browser keeps only the display user, so logging in again is the recovery path after the cookie expires.
+
+Put the web and API on the same registrable domain (for example `app.example.com` and `api.example.com`), or proxy the API through the web host. `SameSite=Lax` does not send the cookie from a web page on a different site, such as a `*.vercel.app` web app calling a `*.onrender.com` API.
+
 Leave `LLM_API_KEY` empty until you want the model. `AI_ENABLED=false` forces the fallbacks even if a key is present.
 
 Health check: `GET /health` returns `{ "ok": true }` in production. Outside production it also returns

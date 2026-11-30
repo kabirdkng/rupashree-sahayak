@@ -103,11 +103,11 @@ to read, not just the behaviour to hope for.
 | ID | Check | Read | Pass condition |
 |---|---|---|---|
 | S-01 | Every route is guarded except login and health. | `app.module.ts:32`, `auth.guard.ts`, `auth/public.ts` | `APP_GUARD` is global; `@Public()` only on login/health. |
-| S-02 | JWT signature and required claims are checked. | `auth.service.ts:40-55` | Missing `id`/`role`/`blockId` throws. |
+| S-02 | JWT signature and required claims are checked. | `auth.service.ts:40-55`, `auth.guard.ts` | Cookie and bearer tokens both go through `verify()`; missing `id`/`role`/`blockId` throws. |
 | S-03 | JWT lifetime is deliberate. | `auth.service.ts:36` | 12h; documented; refresh/revocation is a known gap. |
 | S-04 | Login failures are generic. | `auth.service.ts:21-25` | Same Bangla message for unknown user and wrong password. |
 | S-05 | Login is rate-limited. | `auth.controller.ts` | **Currently no** (R-03). Add throttle before pilot. |
-| S-06 | Token is not in `localStorage`. | `session.ts` | **Currently is** (R-02). Move to `HttpOnly; Secure; SameSite` cookie before pilot. |
+| S-06 | Token is not in `localStorage`. | `session.ts`, `session-cookie.ts` | **Fixed in PR 7:** the JWT is set as an `HttpOnly` cookie, `Secure` in production, `SameSite=Lax`; the browser stores only the display user. |
 | S-07 | RLS is enforced for every request. | `db.service.ts:32-49`, `001_init.sql:157-220` | `set_config` per transaction; app role is not owner/superuser. |
 | S-08 | RLS cannot silently be off. | `db.service.ts`, `runtime-config.ts` | **Fixed:** boot assertion rejects same role, superuser, or `BYPASSRLS`; test passes. |
 | S-09 | Enquiry officer only sees assigned files. | `001_init.sql:178-186`; `workflow.e2e.ts:82-88` | List and detail both 404/empty for unassigned. |
@@ -315,7 +315,7 @@ Bangla locale.
 - [ ] Open a second tab, change state in one, act in the other; second gets 409.
 - [ ] Log in as `chakdaha`; Haringhata files are invisible.
 - [ ] Log in as `enquiry`; unassigned file detail is 404.
-- [ ] Expire/tamper the token; app redirects to login, queued enquiry survives.
+- [ ] Expire/tamper the session cookie; app redirects to login, queued enquiry survives.
 - [ ] Turn the network off during enquiry submit; outbox keeps it; restore; it sends once.
 - [ ] Submit the same idempotency key twice; one report only.
 
@@ -474,7 +474,7 @@ These are acceptable **only** because the data is fictional and the URL is priva
 must be re-reviewed for a pilot.
 
 - Public seeded passwords in the README.
-- 12-hour JWT in `localStorage`.
+- 12-hour JWT in an `HttpOnly` cookie; there is no refresh or server-side revocation yet.
 - No rate limiting, lockout, or MFA.
 - CSP is report-only; enforcement and strict nonce styles/scripts are still open.
 - No pagination or load test.

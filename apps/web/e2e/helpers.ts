@@ -36,14 +36,23 @@ export function authHeaders(token: string): { Authorization: string } {
   return { Authorization: `Bearer ${token}` };
 }
 
+/**
+ * Use a bare fetch rather than the Playwright request context. Login now sets an HttpOnly
+ * cookie, and a shared cookie jar would silently override the bearer identity on later
+ * calls (the API treats the cookie as the primary session).
+ */
 export async function loginViaApi(
-  request: APIRequestContext,
+  _request: APIRequestContext,
   username: string,
   password: string,
 ): Promise<string> {
-  const response = await request.post(`${API_BASE}/auth/login`, { data: { username, password } });
-  if (!response.ok()) {
-    throw new Error(`login failed for ${username}: ${response.status()} ${await response.text()}`);
+  const response = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!response.ok) {
+    throw new Error(`login failed for ${username}: ${response.status} ${await response.text()}`);
   }
   const body = (await response.json()) as { token?: string };
   if (!body.token) throw new Error(`login for ${username} returned no token`);

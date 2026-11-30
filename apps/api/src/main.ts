@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { DbService } from './db/db.service';
 import { loadEnv } from './env';
-import { assertRuntimeConfig, parseOrigins } from './runtime-config';
+import { allowedWebOrigins, assertRuntimeConfig } from './runtime-config';
 
 loadEnv();
 
@@ -12,8 +12,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   await app.get(DbService).assertRlsBoundary();
   app.enableCors({
-    origin: parseOrigins(process.env.WEB_ORIGIN || 'http://localhost:3000'),
-    credentials: false,
+    origin: allowedWebOrigins(),
+    credentials: true,
   });
   const port = Number(process.env.PORT || 4000);
   await app.listen(port, '0.0.0.0');
