@@ -16,6 +16,11 @@ export function parseOrigins(value: string | undefined): string[] {
   return [...origins];
 }
 
+/** The exact browser origins allowed for CORS and for cookie-authenticated writes. */
+export function allowedWebOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
+  return parseOrigins(env.WEB_ORIGIN || 'http://localhost:3000');
+}
+
 export type RlsBoundary = {
   appRole: string;
   adminRole: string;

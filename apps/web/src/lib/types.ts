@@ -8,7 +8,11 @@ export type SessionUser = {
   nameBn: string;
 };
 
-export type Session = { token: string; user: SessionUser };
+/** The browser keeps only the display user; the token lives in an HttpOnly cookie. */
+export type Session = { user: SessionUser };
+
+/** Login response for API/CLI clients. The browser ignores `token`. */
+export type LoginResult = { token: string; user: SessionUser };
 
 export type ListItem = {
   id: string;
@@ -86,7 +90,12 @@ export type Suggestion = {
     paragraphs?: string[];
     summaryBn?: string;
     letterBn?: string;
-    points?: Array<{ point: string; value: 'TRUE' | 'FALSE' | 'NOT_SURE'; quote: string | null; noteBn: string | null }>;
+    points?: Array<{
+      point: string;
+      value: 'TRUE' | 'FALSE' | 'NOT_SURE';
+      quote: string | null;
+      noteBn: string | null;
+    }>;
   };
   guardResult: string;
   outcome: string | null;

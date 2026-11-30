@@ -20,7 +20,10 @@ export function Shell({ session, children }: { session: Session; children: React
         if (dropped) failed.push(DROPPED_UNOWNED_NOTE);
         for (const item of items) {
           try {
-            await api(`/applications/${item.applicationId}/enquiry`, { method: 'POST', body: item.body });
+            await api(`/applications/${item.applicationId}/enquiry`, {
+              method: 'POST',
+              body: item.body,
+            });
             await removeOutbox(item.id);
           } catch (error) {
             if (error instanceof ApiError && error.status === 401) {
@@ -40,26 +43,32 @@ export function Shell({ session, children }: { session: Session; children: React
     return () => window.removeEventListener('online', flush);
   }, [session.user.id, session.user.role]);
 
+  async function signOut() {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } catch {
+      // The cookie may already be gone or the network offline; clear the display user anyway.
+    } finally {
+      clearSession();
+      router.replace('/login');
+    }
+  }
+
   return (
     <>
       <header className="topbar">
         <h1>রূপশ্রী সহায়ক</h1>
         <p className="who">
           {session.user.nameBn}
-          <span className="en">{ROLE_LABELS[session.user.role].bn} · {ROLE_LABELS[session.user.role].en}</span>
+          <span className="en">
+            {ROLE_LABELS[session.user.role].bn} · {ROLE_LABELS[session.user.role].en}
+          </span>
         </p>
         <nav>
           <Link href="/">তালিকা</Link>
           {session.user.role === 'RECEIVER' && <Link href="/applications/new">নতুন আবেদন</Link>}
           {session.user.role !== 'ENQUIRY_OFFICER' && <Link href="/metrics">হিসাব</Link>}
-          <button
-            className="linkish"
-            type="button"
-            onClick={() => {
-              clearSession();
-              router.replace('/login');
-            }}
-          >
+          <button className="linkish" type="button" onClick={() => void signOut()}>
             বেরোন
           </button>
         </nav>
