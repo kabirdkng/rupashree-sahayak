@@ -13,6 +13,7 @@ person who has to explain a "go" or "no-go" afterwards.
 | [RELEASE_NOTES.md](RELEASE_NOTES.md) | You need the shipped scope, evidence, open items, and rollback for this release. |
 | [VERCEL_CI.md](VERCEL_CI.md) | You need the Vercel build gate, project settings, or preview/production policy. |
 | [REMAINING_PLAN.md](REMAINING_PLAN.md) | You are picking up the remaining P0/P1 work. |
+| [PILOT_READINESS.md](PILOT_READINESS.md) | You are deciding whether the demo-data pilot can start. |
 | [lighthouserc.example.json](lighthouserc.example.json) | You are wiring Lighthouse CI. Copy it to the repo root as `lighthouserc.json`. |
 | [lighthouse-login.example.cjs](lighthouse-login.example.cjs) | You need an authenticated Lighthouse run. |
 | [release-gate.sh](../../scripts/release-gate.sh) | You want the safe checks run in one command. |
