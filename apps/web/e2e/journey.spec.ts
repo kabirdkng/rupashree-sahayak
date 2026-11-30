@@ -1,6 +1,6 @@
 import path from 'path';
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { DOCUMENT_ITEMS, addDaysISO, todayISO } from '@rupashree/shared';
+import { expect, test } from '@playwright/test';
+import { createApplicationViaApi, loginViaApi } from './helpers';
 
 const shots = path.resolve(__dirname, '../../../docs/screenshots');
 const saveShots = process.env.SAVE_SCREENSHOTS === '1';
@@ -24,7 +24,11 @@ test('a worker can move one application through enquiry to sanction, in Bangla',
   await expect(page.getByText('টাকা দেওয়া হয়েছে').first()).toBeVisible();
   await shot(page, 'overview.png');
 
-  const created = await createCleanApplication(request);
+  const receiverToken = await loginViaApi(request, 'receiver', 'Receive#2026');
+  const created = await createApplicationViaApi(request, receiverToken, {
+    applicantName: 'নাসরিন খাতুন',
+    villageBn: 'টেস্টপাড়া',
+  });
   await page.goto(`/applications/${created.id}`);
   await expect(page.getByRole('heading', { name: 'নাসরিন খাতুন' })).toBeVisible();
   await page.getByRole('button', { name: 'খসড়া চাই' }).click();
@@ -82,41 +86,3 @@ test('a worker can move one application through enquiry to sanction, in Bangla',
   await expect(page.getByTestId('history-list')).toContainText('খসড়া');
   await shot(page, 'history.png');
 });
-
-async function createCleanApplication(request: APIRequestContext) {
-  const login = await request.post('http://localhost:4000/auth/login', {
-    data: { username: 'receiver', password: 'Receive#2026' },
-  });
-  const { token } = await login.json();
-  const meta = await request.get('http://localhost:4000/meta', { headers: { Authorization: `Bearer ${token}` } });
-  const gpId = (await meta.json()).gps[0].id as string;
-  const today = todayISO();
-  const marriageDate = addDaysISO(today, 45);
-  const year = Number(marriageDate.slice(0, 4));
-  const documents = Object.fromEntries(DOCUMENT_ITEMS.map((item) => [item.id, true]));
-  const created = await request.post('http://localhost:4000/applications', {
-    headers: { Authorization: `Bearer ${token}` },
-    data: {
-      gpId,
-      applicantName: 'নাসরিন খাতুন',
-      applicantDob: `${year - 22}-${marriageDate.slice(5)}`,
-      groomName: 'রিপন দাস',
-      groomDob: `${year - 26}-${marriageDate.slice(5)}`,
-      familyIncome: 88000,
-      marriageDate,
-      receivedOn: today,
-      villageBn: 'টেস্টপাড়া',
-      bankLast4: '4242',
-      ifsc: 'SBIN0004581',
-      bankInOwnName: true,
-      bornInWb: true,
-      residentYears: null,
-      parentsPermanentResident: false,
-      unmarriedDeclared: true,
-      firstMarriageDeclared: true,
-      documents,
-    },
-  });
-  expect(created.ok()).toBeTruthy();
-  return created.json() as Promise<{ id: string }>;
-}
