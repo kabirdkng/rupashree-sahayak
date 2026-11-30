@@ -388,7 +388,7 @@ Seed users:
 | AI-47 | Redis up | Start with Redis | Queue mode; worker processes | O | P1 | — |
 | AI-48 | Redis dies mid-job | Stop Redis | Fallback/inline or retry; no stuck UI | O | P1 | — |
 | AI-49 | PENDING never completes | Mock worker crash | UI poll times out gracefully | A/UI | P1 | — |
-| AI-50 | Model call flood | 100 requests | Rate-limited/quota (after fix); currently not | A | P1 | — |
+| AI-50 | Model call flood | 100 requests | 429 after the daily quota; no new row | A | P1 | ✅ |
 | AI-51 | Suggestion from other block | Guess app UUID | 404 | A/D | P0 | — |
 
 ---
@@ -467,7 +467,7 @@ Seed users:
 | SEC-12 | Secrets in logs | Grep logs | None | O | P0 | — |
 | SEC-13 | Prompt payload in logs | Force model error | No notes/name in log | A | P1 | — |
 | SEC-14 | Rate limit login | 20/min | 429 after threshold | A | P0 | — |
-| SEC-15 | Rate limit suggestions | 100/min | 429/quota | A | P1 | — |
+| SEC-15 | Rate limit suggestions | 100/min | 429 after the per-user daily quota; dedupe replay allowed | A | P1 | ✅ |
 | SEC-16 | Body size limit | 10 MB | 413/400 | A | P1 | — |
 | SEC-17 | Request timeout | Slow client | Connection closed; no resource leak | O | P2 | — |
 | SEC-18 | Dependency audit | `pnpm audit` | No critical unfixed | O | P1 | — |

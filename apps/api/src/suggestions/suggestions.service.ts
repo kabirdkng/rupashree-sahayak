@@ -16,9 +16,10 @@ import { Queue, Worker } from 'bullmq';
 import IORedis from 'ioredis';
 import { insertEvent } from '../db/events';
 import { DbService, type SessionUser } from '../db/db.service';
-import { notFound } from '../http';
+import { notFound, tooManyRequests } from '../http';
 import { personFromRow, type AppRow } from '../applications/present';
-import { aiMode, completeJson } from './llm';
+import { aiMode, completeJson, type LlmResult } from './llm';
+import { isAtOrOverQuota, suggestionDailyLimit } from './quota';
 import { buildSuggestion, hashRedacted, type SuggestionRequest } from './prompts';
 
 type JobData = SuggestionRequest & { applicationId: string; requestedBy: string | null };
@@ -38,7 +39,11 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     const url = process.env.REDIS_URL;
-    const probe = new IORedis(url, { connectTimeout: 1500, maxRetriesPerRequest: 1, retryStrategy: () => null });
+    const probe = new IORedis(url, {
+      connectTimeout: 1500,
+      maxRetriesPerRequest: 1,
+      retryStrategy: () => null,
+    });
     try {
       await Promise.race([
         probe.ping(),
@@ -46,10 +51,15 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
       ]);
       const connection = { url, maxRetriesPerRequest: null as null };
       this.queue = new Queue('rupashree-ai', { connection });
-      this.worker = new Worker('rupashree-ai', async (job) => this.run(job.data as JobData), { connection, concurrency: 2 });
+      this.worker = new Worker('rupashree-ai', async (job) => this.run(job.data as JobData), {
+        connection,
+        concurrency: 2,
+      });
       this.mode = 'redis';
     } catch (error) {
-      this.logger.warn(`Redis is not available, AI jobs will run in-process. ${error instanceof Error ? error.message : ''}`);
+      this.logger.warn(
+        `Redis is not available, AI jobs will run in-process. ${error instanceof Error ? error.message : ''}`,
+      );
       this.mode = 'inline';
     } finally {
       probe.disconnect();
@@ -72,13 +82,22 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
       return { status: 'ready' as const, suggestion: mapSuggestion(existing) };
     }
     if (!existing) {
+      await this.assertQuota(user);
       try {
         await this.db.asUser(user, async (client) => {
           await client.query(
             `INSERT INTO ai_suggestions (
-              application_id, kind, input_hash, input_redacted, prompt_version, rules_version, output, guard_result
-            ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,'{}'::jsonb,'PENDING')`,
-            [applicationId, request.kind, inputHash, JSON.stringify(built.redacted), PROMPT_VERSION, RULES_VERSION],
+              application_id, kind, input_hash, input_redacted, prompt_version, rules_version, output, guard_result, requested_by
+            ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,'{}'::jsonb,'PENDING',$7)`,
+            [
+              applicationId,
+              request.kind,
+              inputHash,
+              JSON.stringify(built.redacted),
+              PROMPT_VERSION,
+              RULES_VERSION,
+              user.id,
+            ],
           );
         });
       } catch (error) {
@@ -91,7 +110,12 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
       const done = await this.find(user, applicationId, request.kind, inputHash);
       if (done) return { status: 'ready' as const, suggestion: mapSuggestion(done) };
     } else if (this.queue && this.mode === 'redis') {
-      await this.queue.add('suggest', job, { attempts: 3, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: 200, removeOnFail: 50 });
+      await this.queue.add('suggest', job, {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 1000 },
+        removeOnComplete: 200,
+        removeOnFail: 50,
+      });
     } else {
       void this.run(job).catch((error) => this.logger.error(error));
     }
@@ -105,7 +129,12 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
     return { status: 'ready' as const, suggestion: mapSuggestion(row) };
   }
 
-  async recordOutcome(user: SessionUser, applicationId: string, suggestionId: string, outcome: 'ACCEPTED' | 'EDITED' | 'IGNORED') {
+  async recordOutcome(
+    user: SessionUser,
+    applicationId: string,
+    suggestionId: string,
+    outcome: 'ACCEPTED' | 'EDITED' | 'IGNORED',
+  ) {
     return this.db.asUser(user, async (client) => {
       const updated = await client.query(
         `UPDATE ai_suggestions SET outcome = $1 WHERE id = $2 AND application_id = $3 RETURNING kind`,
@@ -124,10 +153,33 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
 
   private async assertVisible(user: SessionUser, applicationId: string) {
     const visible = await this.db.asUser(user, async (client) => {
-      const result = await client.query(`SELECT id FROM applications WHERE id = $1`, [applicationId]);
+      const result = await client.query(`SELECT id FROM applications WHERE id = $1`, [
+        applicationId,
+      ]);
       return result.rows[0];
     });
     if (!visible) notFound();
+  }
+
+  /**
+   * Count with the admin pool: RLS can hide a suggestion once a file is reassigned
+   * away from an enquiry officer, and the quota is per person, not per visible file.
+   * This is best-effort under simultaneous submissions from the same user.
+   */
+  private async assertQuota(user: SessionUser): Promise<void> {
+    const limit = suggestionDailyLimit();
+    const used = await this.db.asAdmin(async (client) => {
+      const result = await client.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM ai_suggestions
+         WHERE requested_by = $1
+           AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`,
+        [user.id],
+      );
+      return Number(result.rows[0]?.count ?? 0);
+    });
+    if (isAtOrOverQuota(used, limit)) {
+      tooManyRequests('আজকের জন্য নতুন খসড়া তৈরির সীমা শেষ। কাল আবার চেষ্টা করুন।');
+    }
   }
 
   private async find(user: SessionUser, applicationId: string, kind: string, inputHash: string) {
@@ -160,11 +212,15 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
          WHERE a.id = $1`,
         [applicationId],
       );
-      const row = result.rows[0] as (AppRow & { recommend: boolean | null; witness_count: number | null }) | undefined;
+      const row = result.rows[0] as
+        (AppRow & { recommend: boolean | null; witness_count: number | null }) | undefined;
       if (!row) return null;
-      const witnessCount = row.state === 'ENQUIRY' && Array.isArray(row.enquiry_draft?.witnesses)
-        ? row.enquiry_draft.witnesses.length
-        : row.witness_count == null ? null : Number(row.witness_count);
+      const witnessCount =
+        row.state === 'ENQUIRY' && Array.isArray(row.enquiry_draft?.witnesses)
+          ? row.enquiry_draft.witnesses.length
+          : row.witness_count == null
+            ? null
+            : Number(row.witness_count);
       const daysLeft = daysUntilPayment(row.marriage_date, todayISO());
       const flags = caseFlags({
         rules: evaluateApplication(personFromRow(row)),
@@ -196,27 +252,61 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async run(job: JobData): Promise<void> {
+    const startedAt = Date.now();
+    const factsStartedAt = Date.now();
     const facts = await this.facts(job.applicationId);
+    const factsMs = Date.now() - factsStartedAt;
     if (!facts) return;
     const built = buildSuggestion(job.kind, facts, job);
     const inputHash = hashRedacted(built.redacted);
-    let guarded: { output: unknown; guardResult: string };
-    try {
-      const notes = typeof (built.redacted as { notes?: string }).notes === 'string'
+    const notes =
+      typeof (built.redacted as { notes?: string }).notes === 'string'
         ? (built.redacted as { notes: string }).notes
-        : job.notes ?? '';
-      const raw = await completeJson(built.system, built.user, built.secrets);
-      guarded = applyGuard(job.kind, notes, raw, built.fallback, [facts.applicant_name, facts.application_no, facts.block_name_bn]);
+        : (job.notes ?? '');
+
+    let llm: LlmResult = { value: null, model: null, usage: null, mode: 'fallback', durationMs: 0 };
+    const modelStartedAt = Date.now();
+    try {
+      llm = await completeJson(built.system, built.user, built.secrets);
     } catch (error) {
       this.logger.warn(error instanceof Error ? error.message : 'suggestion failed');
-      guarded = { output: built.fallback, guardResult: 'FALLBACK' };
     }
+    const modelMs = Date.now() - modelStartedAt;
+
+    const guardStartedAt = Date.now();
+    const guarded = applyGuard(job.kind, notes, llm.value, built.fallback, [
+      facts.applicant_name,
+      facts.application_no,
+      facts.block_name_bn,
+    ]);
+    const guardMs = Date.now() - guardStartedAt;
+    const timings = {
+      facts_ms: factsMs,
+      model_ms: modelMs,
+      guard_ms: guardMs,
+      total_ms: Date.now() - startedAt,
+    };
+    // A fallback row keeps model null; usage still records what the provider
+    // charged for a call whose output failed the guard.
+    const storedModel = guarded.guardResult === 'PASSED' ? llm.model : null;
+
     await this.db.asAdmin(async (client) => {
       const updated = await client.query(
-        `UPDATE ai_suggestions SET output = $1::jsonb, guard_result = $2
-         WHERE application_id = $3 AND kind = $4 AND input_hash = $5 AND prompt_version = $6 AND guard_result = 'PENDING'
+        `UPDATE ai_suggestions
+         SET output = $1::jsonb, guard_result = $2, model = $3, usage = $4::jsonb, timings = $5::jsonb
+         WHERE application_id = $6 AND kind = $7 AND input_hash = $8 AND prompt_version = $9 AND guard_result = 'PENDING'
          RETURNING id`,
-        [JSON.stringify(guarded.output), guarded.guardResult, job.applicationId, job.kind, inputHash, PROMPT_VERSION],
+        [
+          JSON.stringify(guarded.output),
+          guarded.guardResult,
+          storedModel,
+          llm.usage ? JSON.stringify(llm.usage) : null,
+          JSON.stringify(timings),
+          job.applicationId,
+          job.kind,
+          inputHash,
+          PROMPT_VERSION,
+        ],
       );
       const suggestionId = updated.rows[0]?.id as string | undefined;
       if (!suggestionId) return;
@@ -226,7 +316,14 @@ export class SuggestionsService implements OnModuleInit, OnModuleDestroy {
         type: 'AI_SUGGESTION',
         fromState: facts.state,
         toState: facts.state,
-        payload: { suggestionId, kind: job.kind, guardResult: guarded.guardResult, noteBn: 'এটা খসড়া। সিদ্ধান্ত নয়।' },
+        payload: {
+          suggestionId,
+          kind: job.kind,
+          guardResult: guarded.guardResult,
+          mode: llm.mode,
+          model: storedModel,
+          noteBn: 'এটা খসড়া। সিদ্ধান্ত নয়।',
+        },
       });
     });
   }
@@ -243,7 +340,10 @@ function applyGuard(
   if (kind === 'RETURN_SLIP') {
     const guard = guardReturnSlip(raw, extraAllow);
     if (!guard.ok) return { output: fallback, guardResult: guard.reason };
-    return { output: { paragraphs: guard.paragraphs, textBn: guard.textBn }, guardResult: 'PASSED' };
+    return {
+      output: { paragraphs: guard.paragraphs, textBn: guard.textBn },
+      guardResult: 'PASSED',
+    };
   }
   if (kind === 'ENQUIRY_STRUCTURE') return guardEnquiryStructure(notes, raw);
   if (kind === 'CASE_SUMMARY') {

@@ -4,7 +4,7 @@
 with real applicant data. "100%" here means every code-side P0/P1 is closed and the only
 remaining blockers are external hosting/secrets.
 
-## Current state on `pr/ops-readiness` (after `9b46e6e`)
+## Current state on `main` (after `ee61e67` + AI/ops merges)
 
 | Area | Status |
 |---|---|
@@ -18,8 +18,8 @@ remaining blockers are external hosting/secrets.
 | Playwright coverage | Ready (8 specs) |
 | Vercel preview build gate | Ready |
 | Strict CSP | **Open (P0)** |
-| Model quota, usage, model identity, spans | **Open (P1)** |
-| Readiness endpoint, graceful shutdown, request logs | Ready (PR C) |
+| Model quota, usage, model identity, spans | **Ready (PR B)** — per-user daily quota, `usage`/`model`/`timings` stored |
+| Readiness endpoint, graceful shutdown, request logs | **Ready (PR C)** |
 | Backup/restore runbook, alert thresholds | Runbook ready; host drill and alert route still open |
 | Pagination / load test | **Open (P2)** |
 | A11y: tab semantics, announced errors, 48px topbar | **Open (P2)** |
@@ -34,7 +34,7 @@ A pilot is go when:
 - [ ] Strict CSP is enforced, not report-only.
 - [ ] The cookie session works through the same-origin proxy.
 - [ ] Login lockout works; demo passwords are rotated for the pilot.
-- [ ] Model quota and usage are recorded; fallback rate is visible.
+- [x] Model quota and usage are recorded; fallback rate is visible.
 - [ ] `/ready` checks the database; shutdown is graceful; request logs have no PII.
       Implemented and tested in PR C; re-check on the pilot host.
 - [ ] Backup and restore have been performed once. Runbook and row-count check are in
@@ -60,14 +60,23 @@ A pilot is go when:
 
 ### PR B — AI usage, model identity, quota (P1)
 
+**Status: implemented on `pr/ai-usage-quota`.** Migration `003_ai_usage.sql`; tests
+`apps/api/test/ai-quota.e2e.ts` and `apps/api/test/quota.test.ts`.
+
 - Migration: `ai_suggestions` gets `requested_by`, `model`, `usage`, `timings`
-  (`facts_ms`, `model_ms`, `guard_ms`).
-- `llm.ts` returns `{ value, model, usage, mode, durationMs }`.
-- `SuggestionsService` records model/usage/timings; stores `requested_by`.
-- Daily quota per user, `SUGGESTION_DAILY_LIMIT=50`; 429 with Bangla copy.
-- Metrics: fallback/guard counts already exist; add usage/model to the suggestion row.
-- Tests: quota boundary, model/usage stored, no PII, fallback still works.
-- Rollback: stop writing new columns; nullable.
+  (`facts_ms`, `model_ms`, `guard_ms`, `total_ms`), plus the `(requested_by, created_at)`
+  quota index.
+- `llm.ts` returns `{ value, model, usage, mode, durationMs }`; it never returns or stores
+  the key.
+- `SuggestionsService` records model/usage/timings; stores `requested_by`; keeps `model`
+  null on fallback or guard failure.
+- Daily quota per user, `SUGGESTION_DAILY_LIMIT=50`, counted over the Asia/Kolkata day;
+  429 with Bangla copy. A deduplicated replay does not spend quota.
+- Metrics: fallback/guard counts already exist; the suggestion row now carries usage and
+  the model name.
+- Tests: quota boundary and helper, model/usage/timings stored, fallback works with the
+  model off, no PII.
+- Rollback: stop writing new columns; all are nullable and old code ignores them.
 
 ### PR C — Ops readiness (P1)
 

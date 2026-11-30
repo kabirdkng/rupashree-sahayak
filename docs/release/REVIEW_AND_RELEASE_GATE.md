@@ -129,12 +129,12 @@ to read, not just the behaviour to hope for.
 | P-05 | Model output is schema-checked. | `schemas.ts` | Non-JSON / wrong shape falls back. |
 | P-06 | Model text must be Bengali. | `guards.ts:11-27` | Devanagari, English sentences, empty, over-length fail. |
 | P-07 | Enquiry evidence must quote the notes. | `schemas.ts:28-67` | Invented quote → `NOT_SURE`; all invented → blank checklist. |
-| P-08 | Model failure never blocks the workflow. | `suggestions.service.ts:198-213` | Timeout/error → `FALLBACK` + authored copy. |
+| P-08 | Model failure never blocks the workflow. | `suggestions.service.ts:253-330` | Timeout/error → `FALLBACK` + authored copy. |
 | P-09 | Suggestion cannot change state. | `suggestions.service.ts`, `workflow.e2e.ts:256-282` | State before/after is identical. |
-| P-10 | Stale suggestion is not current. | `suggestions.service.ts:133-143` | Hash includes prompt/rules versions and redacted input. |
-| P-11 | Model calls are rate-limited / budgeted. | `suggestions.controller.ts` | **Currently no** (R-08). Add per-user quota before pilot. |
+| P-10 | Stale suggestion is not current. | `suggestions.service.ts:184-193` | Hash includes prompt/rules versions and redacted input. |
+| P-11 | Model calls are rate-limited / budgeted. | `suggestions/quota.ts`, `suggestions.service.ts` | **Yes for per-user daily volume**: 50/day default, Asia/Kolkata day, 429 with Bangla copy (R-08). A per-kind token ceiling still needs pilot p95. |
 | P-12 | No real Aadhaar/EPIC/account number is stored. | `applications.service.ts:18-37` | Only `bank_last4`; no full account/Aadhaar column. |
-| P-13 | Logs do not contain prompt payloads or PII. | `suggestions.service.ts:211`, `http-exception.filter.ts:20` | Only error messages; verify no `console.log(payload)`. |
+| P-13 | Logs do not contain prompt payloads or PII. | `suggestions.service.ts:271`, `http-exception.filter.ts:20` | Only error messages; verify no `console.log(payload)`. |
 | P-14 | Retention/deletion is defined. | — | **Not implemented.** Required before real data. |
 
 ### 3.5 Data integrity and audit
