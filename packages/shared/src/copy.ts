@@ -24,6 +24,9 @@ export const RETURN_SENTENCES: Record<string, string> = {
   first_marriage: 'এই প্রকল্প শুধু প্রথম বিয়ের জন্য।',
   bank: 'অ্যাকাউন্ট আপনার একা নামে হতে হবে, আর ব্যাঙ্কের IFSC ঠিক থাকতে হবে।',
   deadline: 'পেমেন্টের সময় প্রায় শেষ। কাগজ থাকলে দ্রুত নিয়ে আসুন।',
+  withdrawn: 'আপনি নিজে আবেদন ফেরত চেয়েছেন বলে এটি ফেরত দেওয়া হচ্ছে।',
+  duplicate: 'এই আবেদন আগে জমা পড়েছে। তাই দ্বিতীয় কপিটি ফেরত দেওয়া হচ্ছে।',
+  other: 'আবেদনটি ফেরত দেওয়া হচ্ছে। কারণ নিচে লেখা আছে।',
 };
 
 export function authoredReturnSlip(reasonIds: string[]): { paragraphs: string[]; textBn: string } {

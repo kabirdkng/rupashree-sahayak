@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import {
   DOCUMENT_ITEMS,
+  RETURN_REASON_OPTIONS,
   authoredReturnSlip,
   evaluateApplication,
   hardFailures,
@@ -21,6 +22,7 @@ export function Scrutiny({
   const [ticks, setTicks] = useState<Record<string, boolean>>({ ...app.documents });
   const [letter, setLetter] = useState('');
   const [note, setNote] = useState('');
+  const [returnReason, setReturnReason] = useState('other');
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -45,7 +47,8 @@ export function Scrutiny({
     [app, ticks],
   );
   const failures = hardFailures(rules).map((rule) => rule.id);
-  const template = authoredReturnSlip(failures.length ? failures : ['income_cert']).textBn;
+  const returnReasonIds = failures.length ? failures : [returnReason];
+  const template = authoredReturnSlip(returnReasonIds).textBn;
   const shownLetter = letter || template;
 
   async function draft() {
@@ -54,7 +57,7 @@ export function Scrutiny({
     try {
       const next = await askSuggestion(app.id, {
         kind: 'RETURN_SLIP',
-        reasonIds: failures.length ? failures : ['income_cert'],
+        reasonIds: returnReasonIds,
       });
       setSuggestion(next);
       if (next?.output.textBn && (letter === '' || letter === template))
@@ -82,7 +85,7 @@ export function Scrutiny({
         body: {
           action,
           version: app.version,
-          reasonIds: failures,
+          reasonIds: returnReasonIds,
           documents: ticks,
           letterTextBn: action === 'RETURN' ? shownLetter : undefined,
           note: note || undefined,
@@ -133,6 +136,25 @@ export function Scrutiny({
       ))}
       <h3>ফেরতের চিঠি</h3>
       <p className="quiet">পরিবার পড়বে। সহজ বাংলায় লিখুন। হাতে লেখা নমুনা এক ট্যাপে বসে।</p>
+      {failures.length === 0 && (
+        <label className="field">
+          <span>ফেরত দিলে কারণ</span>
+          <select
+            className="full"
+            value={returnReason}
+            onChange={(event) => {
+              setReturnReason(event.target.value);
+              setLetter('');
+            }}
+          >
+            {RETURN_REASON_OPTIONS.map((reason) => (
+              <option key={reason.id} value={reason.id}>
+                {reason.labelBn}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {suggestion && (
         <div className="banner" data-testid="suggestion-status">
           {guardNote(suggestion.guardResult)}

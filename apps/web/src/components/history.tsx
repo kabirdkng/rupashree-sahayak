@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
   ACTION_LABELS,
+  AI_OUTCOME_LABELS,
   STATE_LABELS,
   SUGGESTION_KIND_LABELS,
   formatBnDateTime,
@@ -55,12 +56,7 @@ export function History({ session, id }: { session: Session; id: string }) {
       <ol className="timeline" data-testid="history-list">
         {events?.map((event) => {
           const label =
-            ACTION_LABELS[event.type as keyof typeof ACTION_LABELS]?.bn ??
-            (event.type === 'AI_SUGGESTION'
-              ? 'একটা খসড়া তৈরি হয়েছে'
-              : event.type === 'AI_OUTCOME'
-                ? 'খসড়া নিয়ে সিদ্ধান্ত'
-                : event.type);
+            ACTION_LABELS[event.type as keyof typeof ACTION_LABELS]?.bn ?? event.type;
           const who = event.actorNameBn ?? 'সহায়ক';
           const kind =
             event.payload.kind && event.payload.kind in SUGGESTION_KIND_LABELS
@@ -79,6 +75,11 @@ export function History({ session, id }: { session: Session; id: string }) {
               )}
               {event.type.startsWith('AI') && (
                 <div className="banner">এটা খসড়া। আবেদন এতে নিজে থেকে এগোয় না।</div>
+              )}
+              {event.payload.outcome && (
+                <p className="quiet">
+                  {AI_OUTCOME_LABELS[event.payload.outcome] ?? event.payload.outcome}
+                </p>
               )}
               {event.payload.note && <p>{event.payload.note}</p>}
               {event.payload.letterTextBn && (

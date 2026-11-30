@@ -19,7 +19,10 @@ export const ROLE_LABELS: Record<Role, { bn: string; en: string }> = {
   ADMIN: { bn: 'অ্যাডমিন', en: 'Admin' },
 };
 
-export const ACTION_LABELS: Record<DecisionAction | 'CREATED' | 'AI_SUGGESTION', { bn: string }> = {
+export const ACTION_LABELS: Record<
+  DecisionAction | 'CREATED' | 'AI_SUGGESTION' | 'AI_OUTCOME',
+  { bn: string }
+> = {
   CREATED: { bn: 'আবেদন নথিভুক্ত করেছেন' },
   ACCEPT: { bn: 'আবেদন গ্রহণ করেছেন' },
   RETURN: { bn: 'আবেদনকারীর কাছে ফেরত দিয়েছেন' },
@@ -31,7 +34,23 @@ export const ACTION_LABELS: Record<DecisionAction | 'CREATED' | 'AI_SUGGESTION',
   SEND_FOR_PAYMENT: { bn: 'পেমেন্টে পাঠিয়েছেন' },
   MARK_PAID: { bn: 'টাকা চলে গেছে বলে নথি করেছেন' },
   AI_SUGGESTION: { bn: 'একটা খসড়া তৈরি হয়েছে' },
+  AI_OUTCOME: { bn: 'খসড়া নিয়ে সিদ্ধান্ত' },
 };
+
+export const AI_OUTCOME_LABELS: Record<string, string> = {
+  ACCEPTED: 'খসড়াটা যেমন ছিল তেমনি রাখা হয়েছে',
+  EDITED: 'খসড়াটা বদলে নেওয়া হয়েছে',
+  IGNORED: 'খসড়াটা বাদ দেওয়া হয়েছে',
+};
+
+/** Reasons a clerk can give when no rule has failed. The letter is editable. */
+export const RETURN_REASON_OPTIONS = [
+  { id: 'withdrawn', labelBn: 'আবেদনকারী নিজে ফেরত চেয়েছেন' },
+  { id: 'duplicate', labelBn: 'আবেদন দুইবার জমা পড়েছে' },
+  { id: 'other', labelBn: 'অন্য কারণ — নিচের চিঠিতে লিখুন' },
+] as const;
+
+export type ReturnReasonId = (typeof RETURN_REASON_OPTIONS)[number]['id'];
 
 export const DOCUMENT_ITEMS = [
   { id: 'form_signed', labelBn: 'আবেদনপত্রে সই', en: 'Signed application' },
