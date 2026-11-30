@@ -181,12 +181,12 @@ to read, not just the behaviour to hope for.
 | O-03 | `NEXT_PUBLIC_API_URL` is build-time. | `next.config.ts`, `DEPLOY.md:82-94` | Deploy docs say rebuilding is required. |
 | O-04 | Migrations run before API. | `docker-compose.yml:53`, `Dockerfile` | Compose command runs migrate then main. |
 | O-05 | Seed is not run on every boot. | `DEPLOY.md:78,109` | Explicit "once" instruction. |
-| O-06 | Health check exists. | `health.controller.ts` | `GET /health` returns `{ok, ai, jobs}`. |
-| O-07 | Readiness vs liveness is separated. | — | **Not implemented.** Add `/ready` that checks DB. |
-| O-08 | Graceful shutdown. | `main.ts` | **Not implemented.** Add `enableShutdownHooks` and pool close. |
-| O-09 | Structured logs and request IDs. | `main.ts`, filter | **Not implemented.** Add before pilot. |
-| O-10 | Backup and restore are tested. | `DEPLOY.md` | **Not documented.** Add a restore drill. |
-| O-11 | Rollback is possible. | — | **Not documented.** Add image tag + migration policy. |
+| O-06 | Health check exists. | `health.controller.ts` | `GET /health` is liveness only: `{ok}`; outside production it also reports `ai`/`jobs` for debugging. |
+| O-07 | Readiness vs liveness is separated. | `health.controller.ts`, `ops.e2e.ts` | **Fixed in PR C:** `/ready` runs `SELECT 1` on the app pool; 200 `{ready:true}` / 503 `{ready:false}`; no role, host, or error text. |
+| O-08 | Graceful shutdown. | `main.ts`, `db/db.service.ts`, `suggestions/suggestions.service.ts` | **Fixed in PR C:** `app.enableShutdownHooks()`; `DbService.onModuleDestroy` ends both pools; the suggestions worker and queue close. |
+| O-09 | Structured logs and request IDs. | `http/request-log.middleware.ts`, `app.module.ts` | **Fixed in PR C:** `x-request-id` accepted or generated, echoed on the response; one JSON line per request with timestamp, id, method, path without query, status, duration. No body, cookie, authorization, or applicant data; `/health` and `/ready` are skipped. |
+| O-10 | Backup and restore are tested. | `docs/release/OPS_RUNBOOK.md` | **Runbook in PR C:** `pg_dump`/`pg_restore`, exact row-count diff, RLS/`migrate` checks, and a scratch-database drill. A performed restore on the host is still required before pilot. |
+| O-11 | Rollback is possible. | `docs/release/OPS_RUNBOOK.md` | **Runbook in PR C:** deploy by digest, keep the previous digest, migrations are forward-only, take a snapshot before migrate, never re-seed to fix. |
 | O-12 | Live URL is real. | `README.md:7` | **Still `[LIVE_URL]`** (R-09). |
 | O-13 | Docker image is minimal. | `Dockerfile` | API image includes dev dependencies; consider `pnpm deploy --prod`. |
 | O-14 | pnpm 10 build-script policy is explicit. | `pnpm-workspace.yaml:5-9` | `onlyBuiltDependencies` lists only `@nestjs/core`, `esbuild`, `msgpackr-extract`; no ignored-build warning on install. |
@@ -387,9 +387,9 @@ HTML report and the JSON. Do not tune to a single lucky run.
 | OPS-05 | `NEXT_PUBLIC_API_URL` baked at build time. | Built HTML/JS contains the real API host. |
 | OPS-06 | Migrations applied to a staging copy first. | Staging run log. |
 | OPS-07 | Seed run once, not on boot. | Deploy history. |
-| OPS-08 | Backup taken before release; restore tested. | Restore log with row counts. |
-| OPS-09 | Health/readiness monitored; alert route exists. | Monitor screenshot/config. |
-| OPS-10 | Rollback image/tag exists. | Previous image digest. |
+| OPS-08 | Backup taken before release; restore tested. | `docs/release/OPS_RUNBOOK.md` backup/restore steps; restore log with the row-count diff. A runbook without a performed drill is not evidence. |
+| OPS-09 | Health/readiness monitored; alert route exists. | `/health` (liveness) and `/ready` (DB check) in the monitor; thresholds in `docs/release/OPS_RUNBOOK.md` wired to the on-call route. |
+| OPS-10 | Rollback image/tag exists. | Previous image digest in the release ticket; forward-only migration and snapshot rule in `docs/release/OPS_RUNBOOK.md`. |
 | OPS-11 | No real data in the demo. | Data audit: names are seed names; no Aadhaar/EPIC/full account. |
 | OPS-12 | TLS and HSTS. | `curl -I https://...` and SSL Labs. |
 | OPS-13 | Rate limits at the edge (optional but recommended). | WAF/edge config. |
@@ -478,7 +478,8 @@ must be re-reviewed for a pilot.
 - Login throttling is in-memory and per API instance; no MFA.
 - CSP is report-only; enforcement and strict nonce styles/scripts are still open.
 - No pagination or load test.
-- No backup/restore drill documented.
+- No backup/restore drill has been run on a hosted copy; the runbook and row-count check
+  exist in `docs/release/OPS_RUNBOOK.md`.
 - No retention/deletion policy.
 - No grievance flow; reversed rejections cannot be counted.
 - No real IFMS integration; payment is a state marker.
