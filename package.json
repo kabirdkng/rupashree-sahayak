@@ -19,6 +19,7 @@
     "test:e2e": "pnpm --filter @rupashree/web test:e2e",
     "verify": "pnpm lint && pnpm typecheck && pnpm test",
     "verify:full": "pnpm verify && pnpm build && pnpm test:e2e",
+    "vercel-build": "pnpm lint && pnpm typecheck && pnpm --filter @rupashree/shared test && pnpm --filter @rupashree/web test && pnpm --filter @rupashree/shared build && pnpm --filter @rupashree/web build",
     "doctor": "node scripts/doctor.mjs",
     "db:up": "docker compose up -d --wait postgres redis",
     "db:down": "docker compose down",

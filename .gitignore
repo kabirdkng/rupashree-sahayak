@@ -3,6 +3,7 @@ dist
 .next
 .env
 .env.local
+.vercel
 docker-compose.override.yml
 coverage
 playwright-report
@@ -13,3 +14,4 @@ blob-report
 tsconfig.tsbuildinfo
 apps/*/.env
 apps/*/.env.local
+.vercel

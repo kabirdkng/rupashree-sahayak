@@ -50,7 +50,8 @@ rollback ambiguous.
 | Security headers | six static headers present; CSP report-only; enforced CSP absent |
 | RLS boot | app pool is `rupashree_app`, admin pool is the owner, assertion passes |
 | Known open | cookie session, login throttle, enforced CSP, model quota, live URL, backup/monitoring, pagination |
-| GitHub Actions | all runs, including a one-line smoke workflow, return `startup_failure` at 0s; local gate used instead |
+| CI | GitHub Actions removed; Vercel preview build runs lint, typecheck, shared/web unit tests, and Next build |
+| Production | Vercel production deployments disabled until the API is hosted and `NEXT_PUBLIC_API_URL` is real |
 
 Playwright ran on ports 3300/4300 because 3000/4000 were occupied by another app. The
 committed `apps/web/playwright.config.ts` still targets 3000/4000 for CI. The temporary

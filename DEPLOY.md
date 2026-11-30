@@ -86,11 +86,15 @@ The browser needs the API address at **build** time.
 NEXT_PUBLIC_API_URL=https://your-api-host.example
 ```
 
-On Vercel, set the project to this repo. Install command `pnpm install`, build command:
+On Vercel, set the project to this repo. Root Directory `apps/web`, install command
+`cd ../.. && pnpm install --frozen-lockfile`, build command
+`cd ../.. && pnpm vercel-build`.
 
-```bash
-pnpm --filter @rupashree/shared build && pnpm --filter @rupashree/web build
-```
+This repo now ships `apps/web/vercel.json` and a Vercel project with Root Directory
+`apps/web`, Node 22, and the build gate `pnpm vercel-build` (lint + typecheck + shared/web
+unit tests + Next build). The connected Git integration creates preview builds for PRs.
+Production is disabled until the API is hosted and `NEXT_PUBLIC_API_URL` is set to the real
+HTTPS origin. See [docs/release/VERCEL_CI.md](docs/release/VERCEL_CI.md).
 
 Output is the Next.js default. If Vercel asks for the root, keep it at the repository root so the shared package is visible. Set `NEXT_PUBLIC_API_URL` in the Vercel project before the first build. Changing it later means building again.
 

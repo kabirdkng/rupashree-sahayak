@@ -1,0 +1,129 @@
+# Remaining release plan
+
+The first release is on `main` at `d7616f9`. It is demo-ready and pilot-safe only for fake
+data. This plan closes the remaining P0/P1 items in small PRs.
+
+## Order and rationale
+
+1. **Login throttle + model quota** — smallest P0/P1 pair, API-only, directly reduces abuse.
+2. **Cookie session** — removes the token from JavaScript; touches API auth + web session.
+3. **Strict CSP** — needs nonce middleware and inline-style removal; do it after the
+   session migration so the auth surface is stable.
+4. **Ops readiness** — readiness endpoint, graceful shutdown, structured logs, backup
+   runbook.
+5. **Pagination + load test** — only if the pilot block exceeds the current list size.
+6. **Live deployment** — host API, set Vercel production env, replace `[LIVE_URL]`.
+
+Do not combine 1–3. Each changes a different trust boundary and needs its own rollback.
+
+## PR 6 — Login throttle and model quota
+
+**Priority:** P0 for login, P1 for model.
+
+**Scope**
+
+- `apps/api/src/auth/login-throttle.service.ts`: in-memory fixed-window or token bucket
+  keyed by IP + username. Defaults: 5 failures / 15 minutes, 15-minute lockout.
+- `apps/api/src/auth/auth.controller.ts`: check before bcrypt; record failure/success.
+- `apps/api/src/suggestions/suggestion-quota.service.ts`: per-user daily count, default
+  50. Reject with 429 and Bangla copy.
+- `apps/api/src/main.ts`: set `trust proxy` correctly for the host.
+- Env: `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_MINUTES`, `LOGIN_LOCK_MINUTES`,
+  `SUGGESTION_DAILY_LIMIT`.
+- Tests: 5 wrong passwords → 429/lock; a success clears the counter; window expiry;
+  quota boundary; 429 does not create a suggestion.
+
+**Caveat:** in-memory limits are per instance. For multi-instance, move the counters to
+Redis/Postgres. Document this in the PR.
+
+**Rollback:** unset the env limits (defaults still apply) or revert the guard.
+
+## PR 7 — Cookie session
+
+**Priority:** P0.
+
+**Scope**
+
+- API login sets `rupashree_session` as `HttpOnly; Secure; SameSite=Lax; Path=/`.
+- `AuthGuard` reads the cookie first, then the existing bearer token for CLI/tests.
+- Add `POST /auth/logout` that clears the cookie.
+- Web `api()` uses `credentials: 'include'` and stops sending `Authorization` for browser
+  requests. Keep bearer support for tests.
+- Remove the token from `localStorage`; store only the display user, or fetch `/auth/me`.
+- CORS: exact origin + `credentials: true`.
+- Add an `Origin` check for state-changing requests when auth came from a cookie.
+- Tests: login/logout, expired cookie, tampered cookie, CSRF origin rejection, old bearer
+  path still works, Playwright journey/outbox.
+
+**Rollback:** keep the bearer path; revert the web client first, then the API.
+
+## PR 8 — Strict CSP
+
+**Priority:** P0.
+
+**Scope**
+
+- `apps/web/src/middleware.ts`: per-request nonce, `Content-Security-Policy` (enforcing),
+  `Report-To`.
+- Remove every `style={{ ... }}` in `apps/web/src/components` and pages; add classes.
+- Keep the report-only rollout for one week, then enforce.
+- Ensure Next applies the nonce to its inline scripts; verify rendered HTML.
+- Tests: headers spec expects enforcing CSP; no `unsafe-inline`/`unsafe-eval` in
+  production; Playwright journey with the console free of CSP violations.
+- Lighthouse: rerun after enforcement; LCP/TBT may move.
+
+**Rollback:** switch the header back to `Content-Security-Policy-Report-Only`.
+
+## PR 9 — Ops readiness
+
+**Priority:** P1.
+
+**Scope**
+
+- `GET /health` stays liveness only. Add `GET /ready` that checks the app DB and returns
+  503 if it cannot query.
+- `app.enableShutdownHooks()` and close pools/queues.
+- Structured JSON request logs with request id, route, status, duration; no PII.
+- Add a backup/restore runbook and a scheduled snapshot in the host.
+- Alert on 5xx rate, login failures, DB pool saturation, stuck `PENDING` suggestions.
+
+**Rollback:** health/readiness probes are additive.
+
+## PR 10 — Pagination and load test
+
+**Priority:** P2.
+
+**Scope**
+
+- Cursor pagination for `GET /applications`, history, and metrics.
+- Index review for block/state/date queries.
+- Load test with 5,000 applications in one block.
+- UI "load more" or page links; no infinite scroll on the critical path.
+
+## PR 11 — Live deployment
+
+**Priority:** P1.
+
+**Scope**
+
+- Host API (Render/Railway/Fly) with `rupashree_app` + owner URLs, `JWT_SECRET`,
+  `APP_DB_PASSWORD`, `WEB_ORIGIN`.
+- Deploy web on Vercel with the real `NEXT_PUBLIC_API_URL`.
+- Enable production `main` deployments in `apps/web/vercel.json`.
+- Run smoke: login, one full journey, isolation, headers, `/health`.
+- Replace `[LIVE_URL]` and regenerate screenshots.
+- Attach Lighthouse evidence.
+
+## Gate for each PR
+
+```bash
+pnpm run doctor
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm test            # disposable DB
+pnpm test:e2e        # production build + disposable DB
+```
+
+Plus the Vercel preview build for the PR. A red Vercel build or a red local gate blocks
+merge. Update `docs/release/PR_PLAN.md` and the PR template with evidence.
