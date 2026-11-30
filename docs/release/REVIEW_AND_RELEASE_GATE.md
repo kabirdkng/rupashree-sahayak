@@ -476,7 +476,8 @@ must be re-reviewed for a pilot.
 - Public seeded passwords in the README.
 - 12-hour JWT in an `HttpOnly` cookie; there is no refresh or server-side revocation yet.
 - Login throttling is in-memory and per API instance; no MFA.
-- CSP is report-only; enforcement and strict nonce styles/scripts are still open.
+- CSP is enforced with a per-request nonce on `pr/strict-csp`; the released demo on `main`
+  keeps report-only until that branch merges.
 - No pagination or load test.
 - No backup/restore drill has been run on a hosted copy; the runbook and row-count check
   exist in `docs/release/OPS_RUNBOOK.md`.

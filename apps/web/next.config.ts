@@ -15,23 +15,8 @@ const apiDestination = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:400
   '',
 );
 
-// Report-only until the nonce middleware and inline-style removal land in PR 6. This
-// policy deliberately allows the inline scripts and styles Next emits today; it must not
-// block anything, so the browser only reports violations.
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  'report-uri /csp-report',
-].join('; ');
-
+// CSP is set per request in `src/middleware.ts` so it can carry a nonce. Do not add a
+// CSP header here: two policies would intersect and block the nonced scripts.
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -52,7 +37,6 @@ const securityHeaders = [
         },
       ]
     : []),
-  { key: 'Content-Security-Policy-Report-Only', value: contentSecurityPolicy },
 ];
 
 const nextConfig: NextConfig = {

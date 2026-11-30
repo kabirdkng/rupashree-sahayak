@@ -27,15 +27,15 @@ reviewable, has a single concern, and names the test that proves it. P0/P1 label
 | **3** | `pr/api-hardening` | RLS boot assertion; `no-store` on API responses; CORS origin trim; minimal production health | `db.service.ts`, `runtime-config.ts`, `main.ts`, `http/no-store.interceptor.ts`, `app.module.ts`, `health.controller.ts`, tests | Unit for role boundary/origin parse; supertest for headers and health | Pilot | Merged |
 | **4** | `pr/e2e-coverage` | Playwright coverage for return/override, isolation, enquiry validation, risky sanction | `apps/web/e2e/**` | E2E on mobile Bangla journey | Pilot | Merged |
 | **5** | `pr/security-headers` | Static security headers + report-only CSP; header E2E | `apps/web/next.config.ts`, `apps/web/src/app/csp-report/route.ts`, `apps/web/e2e/headers.spec.ts`, docs | Header smoke + Playwright request | Pilot | Merged |
-| **6** | `pr/csp-strict` | Nonce middleware, inline-style removal, enforced CSP | `apps/web/src/middleware.ts`, components, `globals.css`, tests | CSP report-only → enforce; Lighthouse | Pilot/100 | Deferred |
+| **6** | `pr/strict-csp` | Nonce middleware, inline-style removal, enforced CSP, a11y | `apps/web/src/middleware.ts`, `apps/web/src/app/layout.tsx`, components, `globals.css`, `apps/web/next.config.ts`, `apps/web/e2e/headers.spec.ts`, docs | Header smoke, nonce-on-inline-scripts browser test, full Playwright journey | Pilot/100 | In review (`pr/strict-csp`) |
 | **7** | `pr/cookie-session` | `HttpOnly` session cookie, CSRF/origin check, same-origin `/api` proxy | API auth, web session/middleware, tests | Login/logout/expiry/CSRF/cookie proxy | Pilot | Merged |
 | **8** | `pr/login-throttle` | Login rate limit and lockout (in-memory) | `apps/api/src/auth/login-throttle.service.ts`, `auth.controller.ts`, `main.ts`, `app.module.ts`, `http-exception.filter.ts`, tests | 5 bad logins → 429; success resets; separate keys | Pilot | Merged |
 | **9** | `pr/ops-readiness` | `/ready`, graceful shutdown, request IDs/logs, ops runbook | `apps/api/src/health.controller.ts`, `main.ts`, `app.module.ts`, `http/request-log.middleware.ts`, `apps/api/test/ops.e2e.ts`, `docs/release/OPS_RUNBOOK.md`, release docs | `/ready` 200, request-id header/echo, no query or PII in log line | Pilot | In review |
 | **10** | `pr/ai-usage-quota` | Per-user daily suggestion quota; store usage, model, timings, requester | `apps/api/src/sql/003_ai_usage.sql`, `apps/api/src/suggestions/{llm,quota,suggestions.service}.ts`, `apps/api/src/http.ts`, `apps/api/test/{ai-quota.e2e,quota.test}.ts`, docs | Quota boundary and 429 Bangla; different user unaffected; model/usage/timings on the row; fallback still ready | Pilot | In review |
 
-PR 6 (strict CSP) is deliberately not in the first release. It changes the rendering model
-and needs its own review window. Shipping it with the auth changes would make the rollback
-ambiguous.
+PR 6 (strict CSP) is implemented on its own branch, `pr/strict-csp`, and is not part of the
+first release (`main`). It changes the rendering model and needs its own review window.
+Shipping it with the auth changes would make the rollback ambiguous.
 
 `docs/release/REMAINING_PLAN.md` numbers the login-throttle work as PR 6; in this table it
 is PR 8 because CSP and the cookie session take the earlier slots.
@@ -61,6 +61,29 @@ is PR 8 because CSP and the cookie session take the earlier slots.
 Playwright ran on ports 3300/4300 because 3000/4000 were occupied by another app. The
 committed `apps/web/playwright.config.ts` still targets 3000/4000 for CI. The temporary
 config was deleted and is not committed.
+
+## PR 6 — strict CSP (in review on `pr/strict-csp`)
+
+CSP is **enforced**, not report-only:
+
+- `apps/web/src/middleware.ts` generates a per-request nonce
+  (`btoa(crypto.randomUUID())`) and sets the same `Content-Security-Policy` on the
+  request and the response. Next reads the request header and tags its inline bootstrap
+  and flight scripts with the nonce.
+- Policy: `default-src 'self'`; `script-src 'self' 'nonce-…' 'strict-dynamic'`;
+  `style-src 'self'`; same-origin `connect-src`; no `object`/`frame`/`media`;
+  `report-uri /csp-report`; `upgrade-insecure-requests` only in production. Production
+  contains no `unsafe-inline` or `unsafe-eval`.
+- `next.config.ts` sends only the static security headers, so there is one CSP header.
+- Every inline `style={{ ... }}` was replaced with a class in `globals.css`.
+- The root layout exports `dynamic = 'force-dynamic'`. Without it, a prerendered page is
+  cached once and its inline scripts have no nonce, which the enforcing policy blocks.
+- A11y: the overview filters are a labelled `role="group"` with `aria-pressed`; error
+  banners are `role="alert"`; topbar controls are at least 48px.
+
+Rollback: send the same policy as `Content-Security-Policy-Report-Only` and stop setting
+the enforcing header in `middleware.ts`. The page then reports violations instead of
+blocking inline scripts; no other code change is needed.
 
 ## Merge rule
 

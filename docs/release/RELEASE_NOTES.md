@@ -40,7 +40,7 @@ These are deliberately **not** in this release:
 
 | Item | Severity | Next step |
 |---|---|---|
-| CSP is report-only | P0 for pilot | Nonce middleware, remove inline styles, enforce |
+| CSP is report-only on `main` | P0 for pilot | PR A (`pr/strict-csp`) enforces a nonce CSP; merge after review |
 | No model-call quota | P1 | Per-user/block budget |
 | `[LIVE_URL]` placeholder | P1 | Deploy, then replace in README |
 | No backup/restore drill, logs, alerts | P1 | Ops runbook and monitoring |
@@ -74,6 +74,7 @@ See `docs/release/VERCEL_CI.md`.
 
 ## Next release
 
-PR 6 in `docs/release/PR_PLAN.md`: strict CSP. It needs its own review window and
+PR 6 in `docs/release/PR_PLAN.md`: strict CSP. It is implemented on `pr/strict-csp`
+(enforced nonce, inline styles removed) and needs its own review window and
 rollback. Model quota, ops readiness, pagination, and live deployment follow in
 `docs/release/REMAINING_PLAN.md`.

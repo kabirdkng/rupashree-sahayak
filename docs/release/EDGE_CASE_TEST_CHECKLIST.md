@@ -532,8 +532,8 @@ Seed users:
 | PERF-08 | JS first load | Overview | ≤180KB gzip | O | P1 | — |
 | PERF-09 | No layout shift on data | Slow API | Skeleton reserves height | UI | P1 | — |
 | PERF-10 | CSP enforced | Header | No violations in console | O | P0 | — |
-| PERF-11 | CSP report-only | Staging | Violations collected, none unexpected | O | P1 | — |
-| PERF-12 | Inline style removal | Build | `style-src` without `unsafe-inline` | O | P1 | — |
+| PERF-11 | CSP enforced | Staging | No console violations on the full journey | O | P1 | — |
+| PERF-12 | Inline style removal | Build | `rg "style=\{\{" apps/web/src` returns nothing; `style-src 'self'` | O | P1 | — |
 | PERF-13 | Cache headers static | `/_next/static` | Immutable long cache | O | P1 | — |
 | PERF-14 | Cache headers HTML | Authenticated page | `no-store`/private | O | P1 | — |
 | PERF-15 | Compression | Response | Brotli/gzip | O | P1 | — |

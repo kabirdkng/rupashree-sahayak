@@ -4,25 +4,25 @@
 with real applicant data. "100%" here means every code-side P0/P1 is closed and the only
 remaining blockers are external hosting/secrets.
 
-## Current state on `main` (after `ee61e67` + AI/ops merges)
+## Current state on `main` (after AI, ops, CSP, and pagination merges)
 
 | Area | Status |
 |---|---|
 | Workflow, state machine, eligibility, deadlines | Ready |
 | Block isolation, assignment isolation, append-only history | Ready |
 | RLS boot assertion, `no-store`, CORS trim | Ready |
-| Static security headers, report-only CSP | Partial — enforcement open |
+| Static security headers + enforced nonce CSP | Ready — one `Content-Security-Policy` |
 | HttpOnly cookie session + same-origin `/api` proxy | Ready |
 | Login lockout (in-memory) | Ready for one instance |
 | Date validation, receipt serial >999 | Ready |
-| Playwright coverage | Ready (8 specs) |
+| Playwright coverage | Ready (9 tests) |
 | Vercel preview build gate | Ready |
-| Strict CSP | **Open (P0)** |
+| Strict CSP | Ready (per-request nonce, no `unsafe-inline`/`unsafe-eval`) |
 | Model quota, usage, model identity, spans | **Ready (PR B)** — per-user daily quota, `usage`/`model`/`timings` stored |
 | Readiness endpoint, graceful shutdown, request logs | **Ready (PR C)** |
 | Backup/restore runbook, alert thresholds | Runbook ready; host drill and alert route still open |
 | Pagination / load test | **Open (P2)** |
-| A11y: tab semantics, announced errors, 48px topbar | **Open (P2)** |
+| A11y: filter group semantics, announced errors, 48px topbar | Ready |
 | Live API host + Vercel production + `[LIVE_URL]` | **External blocker** |
 
 ## Pilot gate
@@ -31,7 +31,7 @@ A pilot is go when:
 
 - [ ] No P0 open.
 - [ ] Every P1 has a dated mitigation or is closed.
-- [ ] Strict CSP is enforced, not report-only.
+- [x] Strict CSP is enforced, not report-only.
 - [ ] The cookie session works through the same-origin proxy.
 - [ ] Login lockout works; demo passwords are rotated for the pilot.
 - [x] Model quota and usage are recorded; fallback rate is visible.
@@ -47,6 +47,8 @@ A pilot is go when:
 
 ### PR A — Strict CSP and a11y (P0/P2)
 
+Status: implemented on `pr/strict-csp`.
+
 - Add `apps/web/src/middleware.ts` with a per-request nonce and enforcing
   `Content-Security-Policy`.
 - Remove every `style={{ ... }}` from components/pages; add classes in `globals.css`.
@@ -54,9 +56,12 @@ A pilot is go when:
   in production.
 - Keep `connect-src 'self'` because the API is proxied.
 - Update `headers.spec.ts` to expect enforcing CSP and nonce-tagged scripts.
-- A11y: real tab semantics on the overview filters, `role="alert"` on error banners,
+- A11y: labelled filter group with `aria-pressed`, `role="alert"` on error banners,
   minimum 48px topbar targets.
-- Rollback: switch back to `Content-Security-Policy-Report-Only`.
+- Nonce tradeoff: the root layout is `force-dynamic` so prerendered HTML cannot serve
+  nonce-less scripts.
+- Rollback: send the same policy as `Content-Security-Policy-Report-Only` and drop the
+  enforcing header from `middleware.ts`.
 
 ### PR B — AI usage, model identity, quota (P1)
 
@@ -117,7 +122,7 @@ thresholds to a monitor.
 - Login lockout verified.
 - AI quota/usage/model/spans recorded; fallback still works with no key.
 - `/ready`, graceful shutdown, and request logs verified.
-- 102 shared + 10 web + API tests + 8 Playwright tests pass on a disposable DB.
+- 102 shared + 10 web + API tests + 9 Playwright tests pass on a disposable DB.
 - Vercel preview build is green.
 - The only open items are the external API host, real secrets, and a backup drill on
   that host.

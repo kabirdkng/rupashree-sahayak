@@ -356,8 +356,7 @@ media-src 'none';
 manifest-src 'self';
 worker-src 'self' blob:;
 upgrade-insecure-requests;
-report-uri /api/csp-report;
-report-to csp-endpoint;
+report-uri /csp-report;
 ```
 
 Notes:
@@ -379,24 +378,31 @@ Notes:
 ### 5.2 Middleware with a per-request nonce
 
 Create `apps/web/src/middleware.ts` (or `apps/web/middleware.ts` depending on the
-`src` layout). This example uses the Edge-compatible `btoa`/`crypto` APIs.
+`src` layout). This is the shipped middleware; it uses the Edge-compatible
+`btoa`/`crypto` APIs.
 
 ```ts
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 function buildCsp(nonce: string): string {
-  const isDev = process.env.NODE_ENV !== 'production';
-  const apiOrigin = process.env.NEXT_PUBLIC_API_URL
-    ? new URL(process.env.NEXT_PUBLIC_API_URL).origin
-    : '';
-  const connect = ["'self'", apiOrigin].filter(Boolean).join(' ');
+  const isProduction = process.env.NODE_ENV === 'production';
+  const scriptSrc = [
+    "'self'",
+    `'nonce-${nonce}'`,
+    "'strict-dynamic'",
+    // React Refresh needs eval in dev only; production must not contain it.
+    ...(isProduction ? [] : ["'unsafe-eval'"]),
+  ].join(' ');
+  // `next dev` injects styles from JS; a production build emits one CSS file.
+  const styleSrc = isProduction ? "'self'" : "'self' 'unsafe-inline'";
+
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self'",
+    `script-src ${scriptSrc}`,
+    `style-src ${styleSrc}`,
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src ${connect}`,
+    "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -405,9 +411,8 @@ function buildCsp(nonce: string): string {
     "media-src 'none'",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
-    ...(isDev ? [] : ["upgrade-insecure-requests"]),
-    'report-uri /api/csp-report',
-    'report-to csp-endpoint',
+    ...(isProduction ? ['upgrade-insecure-requests'] : []),
+    'report-uri /csp-report',
   ].join('; ');
 }
 
@@ -415,36 +420,29 @@ export function middleware(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
 
+  // Next reads the nonce from the request CSP header; the response header is enforced.
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', csp);
-  response.headers.set(
-    'Report-To',
-    JSON.stringify({
-      group: 'csp-endpoint',
-      max_age: 10886400,
-      endpoints: [{ url: '/api/csp-report' }],
-    }),
-  );
   return response;
 }
 
 export const config = {
-  matcher: [
-    // Skip static assets and images; keep pages and API routes.
-    '/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.json).*)',
-  ],
+  // Static assets are immutable and carry no inline scripts.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.json).*)'],
 };
 ```
 
 **Tradeoff:** using a nonce forces dynamic rendering for matched pages. For an
 authenticated app that is acceptable, and it is the only way to keep a strict
-`script-src` with Next's inline scripts. If you must keep the login page static, consider
-serving it from a separate static app or using a hash-based policy for its known inline
-scripts; that is brittle and should be a deliberate exception.
+`script-src` with Next's inline scripts. The root layout therefore exports
+`dynamic = 'force-dynamic'`: a prerendered page is cached once and its inline scripts carry
+no nonce, which CSP then blocks. If you must keep the login page static, consider serving
+it from a separate static app or using a hash-based policy for its known inline scripts;
+that is brittle and should be a deliberate exception.
 
 Next.js automatically reads the nonce from the CSP header and applies it to its scripts
 when the header is set by middleware. Verify in the rendered HTML:
@@ -490,7 +488,7 @@ and the intersection applies. Choose one place per directive.
 
 ### 5.4 CSP report endpoint
 
-Create `apps/web/src/app/api/csp-report/route.ts`:
+Create `apps/web/src/app/csp-report/route.ts`:
 
 ```ts
 export async function POST(request: Request) {
@@ -509,8 +507,8 @@ In production, send reports to a logging sink or error service, not `console.war
 Rate-limit the endpoint at the edge; it is public.
 
 If `/api/*` is reverse-proxied to the NestJS API, the CSP report route must not collide
-with the proxy. Put it at `/_csp-report` (or exclude it from the rewrite) and update
-`report-uri`/`Report-To` to match.
+with the proxy. This app serves it at `/csp-report` (outside `/api`) and `report-uri`
+points there.
 
 ### 5.5 Rollout order
 
@@ -523,12 +521,18 @@ with the proxy. Put it at `/_csp-report` (or exclude it from the rewrite) and up
 6. Monitor reports; add a regression test that fails if `unsafe-inline` or `unsafe-eval`
    appears in the production policy.
 
-**Current state:** PR 5 (`pr/security-headers`) ships
-`Content-Security-Policy-Report-Only` from `apps/web/next.config.ts` using the core
-directives above, but it keeps `'unsafe-inline'` in `script-src` and `style-src` and
-`'unsafe-eval'` in `script-src` so the current Next runtime keeps working. The policy is
-report-only: it blocks nothing, and reports go to `POST /csp-report`. Enforcing the
-policy, adding the nonce middleware, and removing inline styles are PR 6 (`pr/csp-strict`).
+**Current state:** enforced. PR 5 (`pr/security-headers`) shipped a report-only policy from
+`apps/web/next.config.ts` with `'unsafe-inline'`/`'unsafe-eval'`. PR A (`pr/strict-csp`)
+replaced it with the nonce middleware above, removed every inline `style={{ ... }}` into
+`globals.css`, and left only the static security headers in `next.config.ts`, so there is
+exactly one `Content-Security-Policy` header. The root layout is `force-dynamic` because a
+prerendered page serves nonce-less inline scripts. `apps/web/e2e/headers.spec.ts` asserts
+the enforcing header, a nonce in `script-src`, no `unsafe-inline`/`unsafe-eval`, and a nonce
+on every inline script on `/login`.
+
+**Rollback:** re-issue the same policy as `Content-Security-Policy-Report-Only` and stop
+setting the enforcing header in `middleware.ts`. Inline scripts then report instead of
+blocking; no other code changes are needed.
 
 ### 5.6 CSP test commands
 
@@ -725,8 +729,8 @@ Lighthouse. The budget is a ceiling, not a target to fill.
 - [ ] The overview list is server-rendered or has a zero-shift skeleton.
 - [ ] One Bangla variable font file (or two weights) under 120 KB; no Google Fonts
       request at runtime; build is reproducible.
-- [ ] All inline `style` props removed; `style-src 'self'` passes.
-- [ ] CSP enforced with a per-request nonce; no `unsafe-inline`/`unsafe-eval` in
+- [x] All inline `style` props removed; `style-src 'self'` passes.
+- [x] CSP enforced with a per-request nonce; no `unsafe-inline`/`unsafe-eval` in
       production.
 - [ ] HSTS, nosniff, referrer, permissions, COOP/CORP headers present.
 - [ ] Session cookie is `HttpOnly; Secure; SameSite`.

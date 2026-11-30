@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ENQUIRY_POINTS, STATE_LABELS, authoredRejectionLetter, formatBnAmount } from '@rupashree/shared';
+import {
+  ENQUIRY_POINTS,
+  STATE_LABELS,
+  authoredRejectionLetter,
+  formatBnAmount,
+} from '@rupashree/shared';
 import { api } from '@/lib/api';
 import type { CaseDetail, Session, Suggestion } from '@/lib/types';
 import { askSuggestion, guardNote } from './suggest';
@@ -29,7 +34,9 @@ export function Sanction({
     blockNameBn: app.blockNameBn || 'ব্লক',
   });
 
-  async function act(action: 'SANCTION' | 'REJECT' | 'RETURN_TO_ENQUIRY' | 'SEND_FOR_PAYMENT' | 'MARK_PAID') {
+  async function act(
+    action: 'SANCTION' | 'REJECT' | 'RETURN_TO_ENQUIRY' | 'SEND_FOR_PAYMENT' | 'MARK_PAID',
+  ) {
     setBusy(true);
     setError('');
     try {
@@ -76,7 +83,10 @@ export function Sanction({
     setBusy(true);
     setError('');
     try {
-      const next = await askSuggestion(app.id, { kind: 'REJECTION_LETTER', rejectReason: reason || note });
+      const next = await askSuggestion(app.id, {
+        kind: 'REJECTION_LETTER',
+        rejectReason: reason || note,
+      });
       setLetterSuggestion(next);
       if (next?.output.letterBn && !letter) setLetter(next.output.letterBn);
     } catch (reasonError) {
@@ -92,32 +102,57 @@ export function Sanction({
     <section className="card" data-testid="sanction-panel">
       <h2>অনুমোদন</h2>
       <span className="en">Sanction</span>
-      {error && <div className="banner bad">{error}</div>}
-      <p data-testid="case-summary">{summary?.guardResult === 'PASSED' && summary.output.summaryBn ? summary.output.summaryBn : app.summaryBn}</p>
+      {error && (
+        <div className="banner bad" role="alert">
+          {error}
+        </div>
+      )}
+      <p data-testid="case-summary">
+        {summary?.guardResult === 'PASSED' && summary.output.summaryBn
+          ? summary.output.summaryBn
+          : app.summaryBn}
+      </p>
       {summary && <div className="banner">{guardNote(summary.guardResult)}</div>}
-      <button className="btn" type="button" disabled={busy} onClick={() => void draftSummary()}>আরেকটু ছোট সারাংশ চাই</button>
+      <button className="btn" type="button" disabled={busy} onClick={() => void draftSummary()}>
+        আরেকটু ছোট সারাংশ চাই
+      </button>
       <h3>খেয়াল করার কথা</h3>
       {app.flags.length === 0 && <p>নিয়মে বড় ফাঁক দেখা যাচ্ছে না। তবু ফাইলটা দেখে নিন।</p>}
       {app.flags.map((flag) => (
-        <div key={flag.code} className={`flag ${flag.severity}`}>{flag.textBn}</div>
+        <div key={flag.code} className={`flag ${flag.severity}`}>
+          {flag.textBn}
+        </div>
       ))}
-      <p>ঘোষিত আয় {formatBnAmount(app.familyIncome)}। অনুমোদন হলে {formatBnAmount(25000)}।</p>
+      <p>
+        ঘোষিত আয় {formatBnAmount(app.familyIncome)}। অনুমোদন হলে {formatBnAmount(25000)}।
+      </p>
       {app.enquiry && (
         <>
           <h3>এনকোয়ারির উত্তর</h3>
-          <p>সুপারিশ: {app.enquiry.recommend ? 'হ্যাঁ' : 'না'}। সেক্রেটারি: {app.enquiry.gpSecretaryName}।</p>
+          <p>
+            সুপারিশ: {app.enquiry.recommend ? 'হ্যাঁ' : 'না'}। সেক্রেটারি: {app.enquiry.gpSecretaryName}
+            ।
+          </p>
           {app.enquiry.notesText && <p className="letter">{app.enquiry.notesText}</p>}
           <ul>
             {app.enquiry.answers.map((answer) => {
               const point = ENQUIRY_POINTS.find((item) => item.id === answer.point);
-              const word = answer.value === 'TRUE' ? 'হ্যাঁ' : answer.value === 'FALSE' ? 'না' : 'নিশ্চিত নই';
-              return <li key={answer.point}>{point?.questionBn ?? answer.point}: {word}</li>;
+              const word =
+                answer.value === 'TRUE' ? 'হ্যাঁ' : answer.value === 'FALSE' ? 'না' : 'নিশ্চিত নই';
+              return (
+                <li key={answer.point}>
+                  {point?.questionBn ?? answer.point}: {word}
+                </li>
+              );
             })}
           </ul>
           <h3>সাক্ষী</h3>
           <ul>
             {app.enquiry.witnesses.map((witness, index) => (
-              <li key={index}>{witness.name}, {witness.address}, {witness.phone} — {witness.supports ? 'সমর্থন' : 'সমর্থন নয়'}</li>
+              <li key={index}>
+                {witness.name}, {witness.address}, {witness.phone} —{' '}
+                {witness.supports ? 'সমর্থন' : 'সমর্থন নয়'}
+              </li>
             ))}
           </ul>
         </>
@@ -126,31 +161,90 @@ export function Sanction({
         <>
           <label className="field">
             <span>নোট (আপত্তি থাকলে অনুমোদনের আগে লাগবে)</span>
-            <textarea className="full" value={note} onChange={(event) => setNote(event.target.value)} />
+            <textarea
+              className="full"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
           </label>
           <div className="btnrow">
-            <button className="btn ok" type="button" disabled={busy} onClick={() => void act('SANCTION')}>অনুমোদন করুন</button>
-            <button className="btn" type="button" disabled={busy} onClick={() => void act('RETURN_TO_ENQUIRY')}>এনকোয়ারিতে ফেরত</button>
+            <button
+              className="btn ok"
+              type="button"
+              disabled={busy}
+              onClick={() => void act('SANCTION')}
+            >
+              অনুমোদন করুন
+            </button>
+            <button
+              className="btn"
+              type="button"
+              disabled={busy}
+              onClick={() => void act('RETURN_TO_ENQUIRY')}
+            >
+              এনকোয়ারিতে ফেরত
+            </button>
           </div>
           <h3>নামঞ্জুরের চিঠি</h3>
           <label className="field">
             <span>কারণ, সহজ ভাষায়</span>
-            <input className="full" value={reason} onChange={(event) => setReason(event.target.value)} />
+            <input
+              className="full"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
           </label>
-          {letterSuggestion && <div className="banner">{guardNote(letterSuggestion.guardResult)}</div>}
-          <textarea className="full" value={letter || template} onChange={(event) => setLetter(event.target.value)} />
+          {letterSuggestion && (
+            <div className="banner">{guardNote(letterSuggestion.guardResult)}</div>
+          )}
+          <textarea
+            className="full"
+            value={letter || template}
+            onChange={(event) => setLetter(event.target.value)}
+          />
           <div className="btnrow">
-            <button className="btn" type="button" disabled={busy} onClick={() => void draftLetter()}>চিঠির খসড়া চাই</button>
-            <button className="btn" type="button" onClick={() => setLetter(template)}>হাতে লেখা নমুনা</button>
-            <button className="btn danger" type="button" disabled={busy} onClick={() => void act('REJECT')}>নামঞ্জুর করুন</button>
+            <button
+              className="btn"
+              type="button"
+              disabled={busy}
+              onClick={() => void draftLetter()}
+            >
+              চিঠির খসড়া চাই
+            </button>
+            <button className="btn" type="button" onClick={() => setLetter(template)}>
+              হাতে লেখা নমুনা
+            </button>
+            <button
+              className="btn danger"
+              type="button"
+              disabled={busy}
+              onClick={() => void act('REJECT')}
+            >
+              নামঞ্জুর করুন
+            </button>
           </div>
         </>
       )}
-      {app.state === 'SANCTIONED' && (session.user.role === 'SANCTIONING_OFFICER' || session.user.role === 'ADMIN') && (
-        <button className="btn primary" type="button" disabled={busy} onClick={() => void act('SEND_FOR_PAYMENT')}>পেমেন্টে পাঠান</button>
-      )}
+      {app.state === 'SANCTIONED' &&
+        (session.user.role === 'SANCTIONING_OFFICER' || session.user.role === 'ADMIN') && (
+          <button
+            className="btn primary"
+            type="button"
+            disabled={busy}
+            onClick={() => void act('SEND_FOR_PAYMENT')}
+          >
+            পেমেন্টে পাঠান
+          </button>
+        )}
       {app.state === 'SENT_FOR_PAYMENT' && session.user.role !== 'ENQUIRY_OFFICER' && (
-        <button className="btn ok" type="button" disabled={busy} onClick={() => void act('MARK_PAID')}>টাকা চলে গেছে</button>
+        <button
+          className="btn ok"
+          type="button"
+          disabled={busy}
+          onClick={() => void act('MARK_PAID')}
+        >
+          টাকা চলে গেছে
+        </button>
       )}
       {app.latestDecision?.letterTextBn && (
         <>
