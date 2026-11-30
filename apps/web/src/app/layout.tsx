@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   description: 'হরিণঘাটা ব্লকের রূপশ্রী আবেদন: যাচাই, এনকোয়ারি, অনুমোদন।',
   manifest: '/manifest.json',
   applicationName: 'রূপশ্রী সহায়ক',
+  icons: { icon: '/icon.svg' },
 };
 
 export const viewport: Viewport = {

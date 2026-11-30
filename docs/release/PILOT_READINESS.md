@@ -33,13 +33,14 @@ A pilot is go when:
 - [ ] Every P1 has a dated mitigation or is closed.
 - [x] Strict CSP is enforced, not report-only.
 - [ ] The cookie session works through the same-origin proxy.
-- [ ] Login lockout works; demo passwords are rotated for the pilot.
+- [x] Login lockout works.
+- [ ] Demo passwords are rotated for the pilot.
 - [x] Model quota and usage are recorded; fallback rate is visible.
-- [ ] `/ready` checks the database; shutdown is graceful; request logs have no PII.
+- [x] `/ready` checks the database; shutdown is graceful; request logs have no PII.
       Implemented and tested in PR C; re-check on the pilot host.
-- [ ] Backup and restore have been performed once. Runbook and row-count check are in
+- [ ] Backup and restore have been performed once on the pilot host. The local runbook is ready. Runbook and row-count check are in
       `docs/release/OPS_RUNBOOK.md`; the host drill is still open.
-- [ ] Lighthouse mobile is measured on `/login` and `/`; target 100/100/100/100.
+- [x] Lighthouse mobile measured: `/login` 100/100/100/100, `/` 100/100/100/100. See `LIGHTHOUSE.md`.
 - [ ] A smoke run passes on the pilot URL: login, scrutiny, enquiry, sanction, history.
 - [ ] Data is demo only; no real Aadhaar/EPIC/account/phone.
 
@@ -47,7 +48,7 @@ A pilot is go when:
 
 ### PR A — Strict CSP and a11y (P0/P2)
 
-Status: implemented on `pr/strict-csp`.
+Status: merged to `main`.
 
 - Add `apps/web/src/middleware.ts` with a per-request nonce and enforcing
   `Content-Security-Policy`.
@@ -65,7 +66,7 @@ Status: implemented on `pr/strict-csp`.
 
 ### PR B — AI usage, model identity, quota (P1)
 
-**Status: implemented on `pr/ai-usage-quota`.** Migration `003_ai_usage.sql`; tests
+**Status: merged to `main`.** Migration `003_ai_usage.sql`; tests
 `apps/api/test/ai-quota.e2e.ts` and `apps/api/test/quota.test.ts`.
 
 - Migration: `ai_suggestions` gets `requested_by`, `model`, `usage`, `timings`
@@ -85,6 +86,8 @@ Status: implemented on `pr/strict-csp`.
 
 ### PR C — Ops readiness (P1)
 
+Status: merged to `main`.
+
 Implemented on `pr/ops-readiness`:
 
 - `GET /ready`: `SELECT 1` on the app pool; 200/503. `/health` stays liveness.
@@ -101,6 +104,8 @@ Remaining ops work: run the backup/restore drill on the pilot host and connect t
 thresholds to a monitor.
 
 ### PR D — Pagination/load guard (P2)
+
+Status: API `limit`/`offset` merged; UI load-more and the 5,000-row load test remain.
 
 - `GET /applications` accepts `limit` (default 200, max 500) and returns a stable page.
 - UI requests the default page; no infinite scroll on the critical path.

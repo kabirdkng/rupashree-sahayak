@@ -15,6 +15,7 @@ person who has to explain a "go" or "no-go" afterwards.
 | [REMAINING_PLAN.md](REMAINING_PLAN.md) | You are picking up the remaining P0/P1 work. |
 | [PILOT_READINESS.md](PILOT_READINESS.md) | You are deciding whether the demo-data pilot can start. |
 | [PILOT_DEPLOY.md](PILOT_DEPLOY.md) | You are deploying the API/web/DB for the pilot. |
+| [LIGHTHOUSE.md](LIGHTHOUSE.md) | You need the measured Lighthouse evidence and reproduction steps. |
 | [lighthouserc.example.json](lighthouserc.example.json) | You are wiring Lighthouse CI. Copy it to the repo root as `lighthouserc.json`. |
 | [lighthouse-login.example.cjs](lighthouse-login.example.cjs) | You need an authenticated Lighthouse run. |
 | [release-gate.sh](../../scripts/release-gate.sh) | You want the safe checks run in one command. |
@@ -52,8 +53,8 @@ release-candidate run. If `pnpm build` reports a missing `.next/types/.../page.t
 
 | Target | Verdict | Why |
 |---|---|---|
-| **Demo / take-home review** | **Go** | Workflow, role separation, append-only history, Bangla copy, and model-off fallback are coherent. Lint, typecheck, build, 133 unit/integration tests, and 8 Playwright tests pass. |
-| **Public pilot with fake data** | **Conditional** | Cookie session, login throttling, per-user suggestion quota, static headers, and RLS boot checks landed. Enforced CSP, live API hosting, and backup/monitoring remain open. |
+| **Demo / take-home review** | **Go** | Workflow, role separation, append-only history, Bangla copy, and model-off fallback are coherent. Lint, typecheck, build, 169 unit/integration tests, and 9 Playwright tests pass. |
+| **Public pilot with fake data** | **Code-ready; conditional on hosting** | Cookie session, login lockout, enforced CSP, AI quota/usage, readiness/logs, RLS, and Lighthouse 100 across the measured pages are done. The remaining blockers are the pilot host, secret rotation, backup drill, and field RUM. |
 | **Production with real applicant data** | **No-go** | The app is a demo. It needs a DPIA, retention policy, access review, incident process, backup/restore drill, and the remaining P0s before real data. |
 
 ### First release changes
@@ -70,17 +71,19 @@ release-candidate run. If `pnpm build` reports a missing `.next/types/.../page.t
 | Proxy | **P1** | Browser calls `/api` on the web origin; Next proxies to the API so cookies are same-site. | `next.config.ts`, `api.ts`; Playwright journey. |
 | R-10 | **P2** | Production `/health` returns only `{ ok: true }`; local keeps diagnostics. | `health.controller.ts`. |
 | R-11 | **P2** | CORS origins are trimmed, deduped, and empty entries dropped. | `parseOrigins`, unit tests. |
-| R-01 | **P0 resolved on `pr/strict-csp`** | Static security headers + enforced, nonce-based CSP; inline styles moved to `globals.css`. Not merged yet. | `middleware.ts`, `next.config.ts`, `globals.css`, `headers.spec.ts`. |
+| R-01 | **P0** | Static security headers + enforced, nonce-based CSP; inline styles moved to `globals.css`. | `middleware.ts`, `next.config.ts`, `globals.css`, `headers.spec.ts`. |
+| AI | **P1** | Per-user daily suggestion quota; `model`, `usage`, and `timings` stored. | `003_ai_usage.sql`, `suggestions.service.ts`, quota tests. |
+| Ops | **P1** | `/ready`, graceful shutdown, request IDs/structured logs, ops runbook. | `health.controller.ts`, `request-log.middleware.ts`, `OPS_RUNBOOK.md`. |
+| Perf | **P1** | Lighthouse mobile 100/100/100/100 on `/login` and authenticated `/`; LCP 0.8–1.0 s. | `LIGHTHOUSE.md`. |
 
 ### Open findings
 
 | ID | Severity | Finding |
 |---|---|---|
-| R-08 | **P1** | No per-user limit or budget on model calls. |
 | R-09 | **P1** | README still has `[LIVE_URL]`; no live deployment address. |
 | R-12 | **P2** | Enquiry idempotency replay does not compare the payload. |
-| R-13 | **P2** | Lists, history, and metrics have no pagination. |
-| R-14 | **P2** | No graceful shutdown, readiness/liveness split, structured logs, or alerting. |
+| R-13 | **P2** | List API accepts `limit`/`offset`; no UI load-more and no load test yet. |
+| R-14 | **P2** | Readiness, graceful shutdown, and request logs are in; host-side alert wiring remains. |
 | R-15 | **P2 partial** | Main screens use a labelled filter group, `role="alert"` error banners, and 48px topbar targets; a full a11y audit is still open. |
 
 ### What is genuinely strong
