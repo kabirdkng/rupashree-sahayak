@@ -41,6 +41,7 @@ test('an expired login keeps the queued enquiry and sends it after the same pers
     });
   });
   await page.reload();
+  await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText('এই ফোনে আছে')).toBeVisible();
 
   const stillQueued = await page.evaluate(async (id) => {

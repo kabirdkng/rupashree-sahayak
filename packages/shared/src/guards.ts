@@ -72,148 +72,197 @@ export function redactForModel<T>(value: T, extraSecrets: string[] = []): T {
   }
 }
 
-const BENGALI_DIGITS = '০১২৩৪৫৬৭৮৯';
 const ZERO_WIDTH = new Set(['\u200B', '\u200C', '\u200D', '\uFEFF']);
 
-function isDigitChar(ch: string): boolean {
-  return (ch >= '0' && ch <= '9') || BENGALI_DIGITS.includes(ch);
-}
+/** Code point of zero for each Unicode decimal-digit block. An unknown Nd still counts as a digit. */
+const ND_ZERO = [
+  0x0030, 0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6,
+  0x0c66, 0x0ce6, 0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20, 0x1040, 0x1090, 0x17e0,
+  0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620,
+  0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10, 0x104a0, 0x10d30, 0x11066,
+  0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730,
+  0x118e0, 0x11c50, 0x11d50, 0x16a60, 0x16b50, 0x1e140, 0x1e2f0, 0x1e950,
+];
 
-function digitValue(ch: string): string {
-  const bangla = BENGALI_DIGITS.indexOf(ch);
-  return bangla >= 0 ? String(bangla) : ch;
-}
+type Normalised = { text: string; start: number[]; end: number[] };
 
-function isPunctuationSeparator(ch: string): boolean {
-  return ch === '-' || ch === '.' || ch === '/' || ch === '\u2013' || ch === '\u2014';
-}
-
-function isSeparator(ch: string): boolean {
-  return /\s/.test(ch) || isPunctuationSeparator(ch);
-}
-
-function looksLikeDate(digits: string): boolean {
-  if (digits.length !== 8) return false;
-  const ymd = { y: Number(digits.slice(0, 4)), m: Number(digits.slice(4, 6)), d: Number(digits.slice(6, 8)) };
-  const dmy = { y: Number(digits.slice(4, 8)), m: Number(digits.slice(2, 4)), d: Number(digits.slice(0, 2)) };
-  return isRealDate(ymd) || isRealDate(dmy);
-}
-
-function isRealDate(parts: { y: number; m: number; d: number }): boolean {
-  if (parts.y < 1900 || parts.y > 2100 || parts.m < 1 || parts.m > 12 || parts.d < 1 || parts.d > 31) return false;
-  const date = new Date(Date.UTC(parts.y, parts.m - 1, parts.d));
-  return date.getUTCFullYear() === parts.y && date.getUTCMonth() === parts.m - 1 && date.getUTCDate() === parts.d;
-}
-
-function trailingRun(normalized: string, kind: 'digit' | 'letter'): string {
-  let run = '';
-  for (let index = normalized.length - 1; index >= 0; index -= 1) {
-    const ch = normalized[index];
-    const ok = kind === 'digit' ? ch >= '0' && ch <= '9' : ch >= 'A' && ch <= 'Z';
-    if (!ok) break;
-    run = ch + run;
+function asciiDigit(char: string): string | null {
+  const code = char.codePointAt(0);
+  if (code == null) return null;
+  for (const zero of ND_ZERO) {
+    if (code >= zero && code < zero + 10) return String(code - zero);
   }
-  return run;
+  if (/\p{Nd}/u.test(char)) return '0';
+  return null;
 }
 
-function nextSignificant(text: string, start: number): number {
-  let index = start;
-  while (index < text.length && ZERO_WIDTH.has(text[index])) index += 1;
-  return index;
+function isLetter(char: string): boolean {
+  return /\p{L}/u.test(char);
 }
 
-/** Digits of the next token, ignoring dots, slashes, and dashes inside it. Stops at a space or a letter. */
-function followingDigitToken(text: string, start: number): string {
-  let index = start;
-  let digits = '';
+function isAsciiLetter(char: string): boolean {
+  return (char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z');
+}
+
+function isNewline(char: string): boolean {
+  return char === '\n' || char === '\r';
+}
+
+/** Fold every decimal digit to ASCII and drop zero-width characters. Other characters stay. */
+function normalise(text: string): Normalised {
+  let normalised = '';
+  const start: number[] = [];
+  const end: number[] = [];
+  for (let index = 0; index < text.length; ) {
+    const code = text.codePointAt(index);
+    if (code == null) break;
+    const char = String.fromCodePoint(code);
+    const next = index + char.length;
+    if (!ZERO_WIDTH.has(char)) {
+      const digit = asciiDigit(char);
+      start.push(index);
+      end.push(next);
+      normalised += digit ?? char;
+    }
+    index = next;
+  }
+  return { text: normalised, start, end };
+}
+
+function isRealDate(day: number, month: number, year: number): boolean {
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function isSingleDate(slice: string): boolean {
+  const match = /^(\d{2})([-/])(\d{2})\2(\d{4})$/.exec(slice);
+  if (!match) return false;
+  return isRealDate(Number(match[1]), Number(match[3]), Number(match[4]));
+}
+
+/** A date, a pair of dates, or this app's application number. Anything else of 8 digits or more goes. */
+function isAllowedRun(slice: string): boolean {
+  if (isSingleDate(slice)) return true;
+  const pair = /^(\d{2}[-/]\d{2}[-/]\d{4})\s+(\d{2}[-/]\d{2}[-/]\d{4})$/.exec(slice);
+  if (pair && isSingleDate(pair[1]) && isSingleDate(pair[2])) return true;
+  return /^\d{3}\/\d{4}-\d{2}$/.test(slice);
+}
+
+function separatorBetween(text: string, from: number, to: number): boolean {
+  for (let index = from; index < to; index += 1) {
+    const char = text[index];
+    if (isLetter(char) || isNewline(char) || (char >= '0' && char <= '9')) return false;
+  }
+  return true;
+}
+
+/** Maximal runs of digits joined by any number of non-letter, non-newline characters. */
+function digitRuns(text: string): Array<{ from: number; to: number; digits: number }> {
+  const runs: Array<{ from: number; to: number; digits: number }> = [];
+  let index = 0;
   while (index < text.length) {
-    const ch = text[index];
-    if (ZERO_WIDTH.has(ch)) {
+    if (!(text[index] >= '0' && text[index] <= '9')) {
       index += 1;
       continue;
     }
-    if (isDigitChar(ch)) {
-      digits += digitValue(ch);
-      index += 1;
-      continue;
-    }
-    if (isPunctuationSeparator(ch)) {
-      const after = nextSignificant(text, index + 1);
-      if (after < text.length && isDigitChar(text[after])) {
-        index = after;
+    const from = index;
+    let digits = 0;
+    let last = index;
+    let cursor = index;
+    while (cursor < text.length) {
+      const char = text[cursor];
+      if (char >= '0' && char <= '9') {
+        digits += 1;
+        last = cursor;
+        cursor += 1;
         continue;
       }
+      if (isLetter(char) || isNewline(char)) break;
+      let look = cursor + 1;
+      while (look < text.length && !(text[look] >= '0' && text[look] <= '9') && !isLetter(text[look]) && !isNewline(text[look])) {
+        look += 1;
+      }
+      if (look < text.length && text[look] >= '0' && text[look] <= '9' && separatorBetween(text, cursor, look)) {
+        cursor = look;
+        continue;
+      }
+      break;
     }
-    break;
+    runs.push({ from, to: last + 1, digits });
+    index = last + 1;
   }
-  return digits;
+  return runs;
+}
+
+/** Three Latin letters, separators allowed between them, then seven digits. */
+function epicRuns(text: string): Array<{ from: number; to: number }> {
+  const found: Array<{ from: number; to: number }> = [];
+  for (let index = 0; index < text.length; index += 1) {
+    if (!isAsciiLetter(text[index]) || (index > 0 && isAsciiLetter(text[index - 1]))) continue;
+    let cursor = index;
+    let letters = 0;
+    while (letters < 3 && cursor < text.length) {
+      if (!isAsciiLetter(text[cursor])) break;
+      letters += 1;
+      cursor += 1;
+      if (letters === 3) break;
+      let look = cursor;
+      while (look < text.length && !isAsciiLetter(text[look]) && !(text[look] >= '0' && text[look] <= '9') && !isNewline(text[look])) {
+        look += 1;
+      }
+      if (look < text.length && isAsciiLetter(text[look]) && separatorBetween(text, cursor, look)) cursor = look;
+      else break;
+    }
+    if (letters !== 3) continue;
+    let look = cursor;
+    while (look < text.length && !(text[look] >= '0' && text[look] <= '9') && !isLetter(text[look]) && !isNewline(text[look])) {
+      look += 1;
+    }
+    if (look >= text.length || !(text[look] >= '0' && text[look] <= '9')) continue;
+    let digits = 0;
+    let last = look;
+    cursor = look;
+    while (digits < 7 && cursor < text.length) {
+      if (text[cursor] >= '0' && text[cursor] <= '9') {
+        digits += 1;
+        last = cursor;
+        cursor += 1;
+        if (digits === 7) break;
+        continue;
+      }
+      if (isLetter(text[cursor]) || isNewline(text[cursor])) break;
+      let next = cursor + 1;
+      while (next < text.length && !(text[next] >= '0' && text[next] <= '9') && !isLetter(text[next]) && !isNewline(text[next])) {
+        next += 1;
+      }
+      if (next < text.length && text[next] >= '0' && text[next] <= '9' && separatorBetween(text, cursor, next)) cursor = next;
+      else break;
+    }
+    if (digits === 7) found.push({ from: index, to: last + 1 });
+  }
+  return found;
+}
+
+function toOriginal(span: { from: number; to: number }, map: Normalised): [number, number] {
+  return [map.start[span.from], map.end[span.to - 1]];
 }
 
 /**
- * Fold Bangla digits, drop zero-width characters, and drop separators that sit inside an ID.
- * A space between two real dates is kept, so 30-11-2026 and 01-12-2026 are not glued into one number.
+ * Remove long numbers and voter-card numbers.
+ * Digits in any script count. Separators between them do not split the number.
+ * A real dd-mm-yyyy or dd/mm/yyyy date, a pair of those dates, and an application
+ * number (001/2026-27, including Bangla digits) are kept.
  */
-function normaliseNumbers(text: string): { normalized: string; starts: number[] } {
-  let normalized = '';
-  const starts: number[] = [];
-  for (let index = 0; index < text.length; index += 1) {
-    const ch = text[index];
-    if (ZERO_WIDTH.has(ch)) continue;
-    if (isDigitChar(ch)) {
-      starts.push(index);
-      normalized += digitValue(ch);
-      continue;
-    }
-    if (/[A-Za-z]/.test(ch)) {
-      starts.push(index);
-      normalized += ch.toUpperCase();
-      continue;
-    }
-    if (ch === '+') {
-      starts.push(index);
-      normalized += ch;
-      continue;
-    }
-    if (isSeparator(ch)) {
-      const next = nextSignificant(text, index + 1);
-      const nextChar = text[next];
-      const leftDigits = trailingRun(normalized, 'digit');
-      const leftLetters = trailingRun(normalized, 'letter');
-      const joinsDigits = leftDigits.length > 0 && nextChar != null && isDigitChar(nextChar);
-      const joinsIdPrefix = (leftLetters.length === 2 || leftLetters.length === 3) && nextChar != null && isDigitChar(nextChar);
-      const twoDates = /\s/.test(ch) && looksLikeDate(leftDigits) && looksLikeDate(followingDigitToken(text, next));
-      if ((joinsDigits && !twoDates) || joinsIdPrefix) continue;
-    }
-    starts.push(index);
-    normalized += ch;
-  }
-  return { normalized, starts };
-}
-
-const SECRET_PATTERNS = [
-  /(?<![A-Z0-9])\+[0-9]{10,15}(?![0-9])/g,
-  /(?<![A-Z0-9])[A-Z]{3}[0-9]{7}(?![A-Z0-9])/g,
-  /(?<![A-Z0-9])[A-Z]{2}[0-9]{10,14}(?![A-Z0-9])/g,
-  /(?<![A-Z0-9])[0-9]{9,18}(?![A-Z0-9])/g,
-];
-
-const APPLICATION_NUMBER = /^\d{3}\s*\/\s*\d{4}\s*-\s*\d{2}$/;
-
-/** Replace Aadhaar, EPIC, account, phone, and WB-style IDs after the normalisation above. */
 export function redactSensitiveNumbers(text: string): string {
-  const { normalized, starts } = normaliseNumbers(text);
+  const map = normalise(text);
   const spans: Array<[number, number]> = [];
-  for (const pattern of SECRET_PATTERNS) {
-    for (const match of normalized.matchAll(pattern)) {
-      const from = match.index ?? 0;
-      const to = from + match[0].length;
-      const originalFrom = starts[from];
-      const originalTo = starts[to - 1] + 1;
-      const original = text.slice(originalFrom, originalTo);
-      if (APPLICATION_NUMBER.test(original)) continue;
-      spans.push([originalFrom, originalTo]);
-    }
+  for (const run of digitRuns(map.text)) {
+    if (run.digits < 8) continue;
+    if (isAllowedRun(map.text.slice(run.from, run.to))) continue;
+    spans.push(toOriginal(run, map));
   }
+  for (const epic of epicRuns(map.text)) spans.push(toOriginal(epic, map));
   if (!spans.length) return text;
   spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const merged: Array<[number, number]> = [];

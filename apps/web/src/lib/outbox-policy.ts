@@ -18,12 +18,20 @@ export type StoredOutboxItem = {
   body: Record<string, unknown>;
 };
 
-/** Old queued reports have no user id. The first signed-in user on this phone claims them. */
-export function claimOutboxItems(items: StoredOutboxItem[], userId: string): Array<StoredOutboxItem & { userId: string }> {
-  const visible: Array<StoredOutboxItem & { userId: string }> = [];
+export const DROPPED_UNOWNED_NOTE = 'একটা পুরনো রিপোর্ট এই ফোনে ছিল। সেটা এনকোয়ারি অফিসারের নয়, তাই বাদ দেওয়া হলো।';
+
+/** An untagged report is only kept for the enquiry officer. Anyone else causes it to be dropped. */
+export function partitionOutbox(
+  items: StoredOutboxItem[],
+  userId: string,
+  role: string,
+): { keep: Array<StoredOutboxItem & { userId: string }>; dropIds: string[] } {
+  const keep: Array<StoredOutboxItem & { userId: string }> = [];
+  const dropIds: string[] = [];
   for (const item of items) {
-    if (!item.userId) visible.push({ ...item, userId });
-    else if (item.userId === userId) visible.push({ ...item, userId: item.userId });
+    if (item.userId === userId) keep.push({ ...item, userId });
+    else if (!item.userId && role === 'ENQUIRY_OFFICER') keep.push({ ...item, userId });
+    else if (!item.userId) dropIds.push(item.id);
   }
-  return visible;
+  return { keep, dropIds };
 }

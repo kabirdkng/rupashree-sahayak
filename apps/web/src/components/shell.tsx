@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ROLE_LABELS } from '@rupashree/shared';
 import { ApiError, api, shouldKeepInOutbox } from '@/lib/api';
-import { SIGN_IN_AGAIN_NOTE } from '@/lib/outbox-policy';
+import { DROPPED_UNOWNED_NOTE, SIGN_IN_AGAIN_NOTE } from '@/lib/outbox-policy';
 import { listOutbox, removeOutbox } from '@/lib/offline';
 import { clearSession } from '@/lib/session';
 import type { Session } from '@/lib/types';
@@ -15,8 +15,9 @@ export function Shell({ session, children }: { session: Session; children: React
   const [outboxNote, setOutboxNote] = useState('');
   useEffect(() => {
     const flush = () => {
-      void listOutbox(session.user.id).then(async (items) => {
+      void listOutbox(session.user.id, session.user.role).then(async ({ items, dropped }) => {
         const failed: string[] = [];
+        if (dropped) failed.push(DROPPED_UNOWNED_NOTE);
         for (const item of items) {
           try {
             await api(`/applications/${item.applicationId}/enquiry`, { method: 'POST', body: item.body });
@@ -37,7 +38,7 @@ export function Shell({ session, children }: { session: Session; children: React
     flush();
     window.addEventListener('online', flush);
     return () => window.removeEventListener('online', flush);
-  }, [session.user.id]);
+  }, [session.user.id, session.user.role]);
 
   return (
     <>

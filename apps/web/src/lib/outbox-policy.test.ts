@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimOutboxItems, outboxAction } from './outbox-policy';
+import { partitionOutbox, outboxAction } from './outbox-policy';
 
 describe('outbox after a failed submit', () => {
   it('keeps the report when the token has expired', () => {
@@ -19,13 +19,23 @@ describe('outbox after a failed submit', () => {
 describe('outbox items saved before they were tagged with a user', () => {
   const legacy = { id: 'old', applicationId: 'app-1', body: { version: 1 } };
 
-  it('gives an untagged report to the person who signs in', () => {
-    expect(claimOutboxItems([legacy], 'officer-1')).toEqual([{ ...legacy, userId: 'officer-1' }]);
+  it('gives an untagged report only to the enquiry officer', () => {
+    expect(partitionOutbox([legacy], 'officer-1', 'ENQUIRY_OFFICER')).toEqual({
+      keep: [{ ...legacy, userId: 'officer-1' }],
+      dropIds: [],
+    });
+  });
+
+  it('drops an untagged report for anyone else', () => {
+    expect(partitionOutbox([legacy], 'clerk-1', 'RECEIVER')).toEqual({
+      keep: [],
+      dropIds: ['old'],
+    });
   });
 
   it('does not hand another person\'s report over', () => {
     const theirs = { ...legacy, userId: 'officer-2' };
-    expect(claimOutboxItems([theirs], 'officer-1')).toEqual([]);
-    expect(claimOutboxItems([theirs], 'officer-2')).toEqual([theirs]);
+    expect(partitionOutbox([theirs], 'officer-1', 'ENQUIRY_OFFICER')).toEqual({ keep: [], dropIds: [] });
+    expect(partitionOutbox([theirs], 'officer-2', 'ENQUIRY_OFFICER').keep).toEqual([theirs]);
   });
 });

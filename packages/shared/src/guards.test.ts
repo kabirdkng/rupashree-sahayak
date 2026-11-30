@@ -109,73 +109,64 @@ describe('what is sent to the model', () => {
     expect(() => assertNoSecrets('account 123456789012', [])).toThrow(/personal number/);
   });
 
-  it('redacts an Aadhaar written with spaces', () => {
-    const redacted = redactForModel({ notes: 'আধার 1234 5678 9012 দেওয়া আছে।' });
-    const payload = JSON.stringify(redacted);
-    expect(payload).not.toContain('1234 5678 9012');
-    expect(payload).not.toContain('123456789012');
-    expect(payload).toContain('আধার');
-    expect(() => assertNoSecrets(payload, [])).not.toThrow();
-  });
+  const hidden = [
+    ['plain Aadhaar', '123456789012'],
+    ['spaced Aadhaar', '1234 5678 9012'],
+    ['double spaces', '1234  5678  9012'],
+    ['spaces around dots', '1234 . 5678 . 9012'],
+    ['dots', '1234.5678.9012'],
+    ['slashes', '1234/5678/9012'],
+    ['hyphens', '1234-5678-9012'],
+    ['en dashes', '1234\u20135678\u20139012'],
+    ['underscores', '1234_5678_9012'],
+    ['commas', '1234,5678,9012'],
+    ['middle dots', '1234\u00b75678\u00b79012'],
+    ['pipes', '1234|5678|9012'],
+    ['dandas', '1234\u09645678\u09649012'],
+    ['Bangla digits', '১২৩৪৫৬৭৮৯০১২'],
+    ['Bangla digits with spaces', '১২৩৪ ৫৬৭৮ ৯০১২'],
+    ['Bangla digits with dots', '১২৩৪.৫৬৭৮.৯০১২'],
+    ['Devanagari digits', '\u0967\u0968\u0969\u096a \u096b\u096c\u096d\u096e \u096f\u0966\u0967\u0968'],
+    ['full-width digits', '\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18\uff19\uff10\uff11\uff12'],
+    ['Arabic-Indic digits', '\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662'],
+    ['zero-width splits', '1234\u200b5678\u200c9012\u200d\ufeff'],
+    ['phone with spaces', '+91 98300 12345'],
+    ['phone with dots', '98300.12345'],
+    ['phone with a double space', '98300  12345'],
+    ['phone in brackets', '(98300) 12345'],
+    ['plain phone', '9876543210'],
+    ['dashed account', '1234-567890-123456'],
+    ['dotted account', '1234.567890.123456'],
+    ['UID prefix', 'UID 123456789012'],
+    ['UID with groups', 'UID 1234 5678 9012'],
+    ['VID prefix', 'VID 123456789012'],
+    ['Mob prefix', 'Mob 9830012345'],
+    ['Tel prefix', 'Tel 98300 12345'],
+    ['Acc prefix', 'Acc 12345678901234'],
+    ['SBI prefix', 'SBI 123456789012'],
+    ['WB style id', 'WB/12/123/456789'],
+    ['lowercase EPIC', 'wbx1234567'],
+    ['spaced EPIC', 'WBX 1234567'],
+    ['EPIC with spaces between the letters', 'W B X 1234567'],
+    ['compact EPIC', 'ABC1234567'],
+  ] as const;
 
-  it('redacts an Aadhaar written in Bangla digits', () => {
-    const redacted = redactForModel({ notes: 'আধার ১২৩৪৫৬৭৮৯০১২।' });
-    const payload = JSON.stringify(redacted);
-    expect(payload).not.toContain('১২৩৪৫৬৭৮৯০১২');
-    expect(payload).not.toContain('123456789012');
-    expect(() => assertNoSecrets('নম্বর ১২৩৪ ৫৬৭৮ ৯০১২ আছে', [])).toThrow(/personal number/);
-  });
-
-  it('redacts a phone number written with spaces', () => {
-    const redacted = redactForModel({ notes: 'ফোন +91 98300 12345।' });
-    const payload = JSON.stringify(redacted);
-    expect(payload).not.toContain('+91 98300 12345');
-    expect(payload).not.toContain('9830012345');
-    expect(payload).not.toContain('919830012345');
-    expect(() => assertNoSecrets(payload, [])).not.toThrow();
-  });
-
-  it('redacts an account number written with dashes', () => {
-    const redacted = redactForModel({ notes: 'অ্যাকাউন্ট 1234-567890-123456।' });
-    const payload = JSON.stringify(redacted);
-    expect(payload).not.toContain('1234-567890-123456');
-    expect(payload).not.toContain('1234567890123456');
-    expect(() => assertNoSecrets(payload, [])).not.toThrow();
+  it.each(hidden)('redacts %s', (_label, raw) => {
+    const redacted = redactSensitiveNumbers(`নোট ${raw} শেষ।`);
+    expect(redacted).not.toContain(raw);
+    expect(redacted).toContain('[বাদ]');
+    expect(() => assertNoSecrets(redacted, [])).not.toThrow();
+    expect(() => assertNoSecrets(raw, [])).toThrow(/personal number/);
   });
 
   it.each([
-    ['dots in an Aadhaar', '1234.5678.9012', '123456789012'],
-    ['dots in a phone', '98300.12345', '9830012345'],
-    ['dots in an account', '1234.567890.123456', '1234567890123456'],
-    ['a lowercase voter id', 'wbx1234567', 'WBX1234567'],
-    ['a spaced voter id', 'WBX 1234567', 'WBX1234567'],
-    ['en dashes', '1234\u20135678\u20139012', '123456789012'],
-    ['Bangla digits with dots', '১২৩৪.৫৬৭৮.৯০১২', '123456789012'],
-    ['slashes', '1234/5678/9012', '123456789012'],
-    ['a WB-style id', 'WB/12/123/456789', 'WB12123456789'],
-  ])('redacts %s', (_label, raw, compact) => {
-    const payload = JSON.stringify(redactForModel({ notes: `নম্বর ${raw} আছে।` }));
-    expect(payload).not.toContain(raw);
-    expect(payload).not.toContain(compact);
-    expect(() => assertNoSecrets(payload, [])).not.toThrow();
-  });
-
-  it('redacts numbers split by zero-width characters', () => {
-    const raw = `1234\u200B5678\u200C9012\u200D\uFEFF`;
-    const payload = JSON.stringify(redactForModel({ notes: raw }));
-    expect(payload).not.toContain('123456789012');
-    expect(payload).not.toContain('\u200B');
-    expect(() => assertNoSecrets(`আধার ${raw}`, [])).toThrow(/personal number/);
-  });
-
-  it('does not glue two dates into one number', () => {
-    const text = 'কাগজ 30-11-2026 01-12-2026 তারিখের।';
+    ['a date pair', 'কাগজ 30-11-2026 01-12-2026 তারিখের।', ['30-11-2026', '01-12-2026']],
+    ['a slash date', 'বিয়ে 30/11/2026।', ['30/11/2026']],
+    ['an application number', 'আবেদন 001/2026-27 জমা।', ['001/2026-27']],
+    ['a Bangla-digit application number', 'আবেদন ০০১/২০২৬-২৭ জমা।', ['০০১/২০২৬-২৭']],
+  ])('keeps %s', (_label, text, parts) => {
     const redacted = redactSensitiveNumbers(text);
-    expect(redacted).toContain('30-11-2026');
-    expect(redacted).toContain('01-12-2026');
-  });
-
-  it('leaves an application number in place', () => {
-    expect(redactSensitiveNumbers('আবেদন 001/2026-27 জমা।')).toContain('001/2026-27');
+    for (const part of parts) expect(redacted).toContain(part);
+    expect(redacted).not.toContain('[বাদ]');
   });
 });
