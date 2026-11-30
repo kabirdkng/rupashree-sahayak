@@ -46,6 +46,15 @@ These are deliberately **not** in this release:
 | No backup/restore drill, logs, alerts | P1 | Ops runbook and monitoring |
 | No pagination | P2 | Cursor pagination before scale |
 
+## CI status
+
+GitHub Actions did not start any workflow on this repository. Every run on `main` and on
+the feature branch — including a temporary one-line `echo ok` workflow — returned
+`startup_failure` at 0 seconds, before a job was created. That is a repository/account-level
+Actions problem, not a failure in this code. The merged gate above was run locally on the
+disposable database. Repair Actions and confirm the first green CI run before relying on
+CI as evidence.
+
 ## Rollback
 
 - Revert the merge commits or deploy the previous image digest.
