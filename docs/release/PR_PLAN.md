@@ -29,11 +29,14 @@ reviewable, has a single concern, and names the test that proves it. P0/P1 label
 | **5** | `pr/security-headers` | Static security headers + report-only CSP; header E2E | `apps/web/next.config.ts`, `apps/web/src/app/csp-report/route.ts`, `apps/web/e2e/headers.spec.ts`, docs | Header smoke + Playwright request | Pilot | Merged |
 | **6** | `pr/csp-strict` | Nonce middleware, inline-style removal, enforced CSP | `apps/web/src/middleware.ts`, components, `globals.css`, tests | CSP report-only → enforce; Lighthouse | Pilot/100 | Deferred |
 | **7** | `pr/cookie-session` | `HttpOnly` session cookie, CSRF/origin check, server-side auth | API auth, web session/middleware, tests | Login/logout/expiry/CSRF | Pilot | In review |
-| **8** | `pr/login-throttle` | Login rate limit/lockout and model-call quota | `auth.controller.ts`, guard, tests | 20 bad logins → 429; suggestion quota | Pilot | Deferred |
+| **8** | `pr/login-throttle` | Login rate limit and lockout (in-memory) | `apps/api/src/auth/login-throttle.service.ts`, `auth.controller.ts`, `main.ts`, `app.module.ts`, `http-exception.filter.ts`, tests | 5 bad logins → 429; success resets; separate keys | Pilot | In review |
 
 PRs 6–8 are deliberately not in the first release. They change the auth/rendering model
 and need their own review window. Shipping them together with the baseline would make the
 rollback ambiguous.
+
+`docs/release/REMAINING_PLAN.md` numbers the login-throttle work as PR 6; in this table it
+is PR 8 because CSP and the cookie session take the earlier slots.
 
 ## Verification of the first release (commit `68184ec`)
 

@@ -6,6 +6,7 @@ import { WorkflowService } from './applications/workflow.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
+import { LoginThrottleService } from './auth/login-throttle.service';
 import { DbService } from './db/db.service';
 import { HealthController } from './health.controller';
 import { ApiExceptionFilter } from './http-exception.filter';
@@ -26,6 +27,7 @@ import { SuggestionsService } from './suggestions/suggestions.service';
   providers: [
     DbService,
     AuthService,
+    { provide: LoginThrottleService, useFactory: () => new LoginThrottleService() },
     ApplicationsService,
     WorkflowService,
     SuggestionsService,
