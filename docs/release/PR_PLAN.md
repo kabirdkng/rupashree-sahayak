@@ -22,11 +22,11 @@ reviewable, has a single concern, and names the test that proves it. P0/P1 label
 
 | PR | Branch | Scope | Files | Tests | Gate | Status |
 |---|---|---|---|---|---|---|
-| **1** | `pr/release-baseline` | Local harness, release pack, PR template, font build fix, lint globals | `AGENTS.md`, `docs/release/**`, `docs/LOCAL_HARNESS.md`, `scripts/**`, `.githooks/**`, `.github/**`, `.opencode/**`, `package.json`, `pnpm-workspace.yaml`, `README.md`, `.env.example`, `docker-compose.yml`, `apps/web/src/app/layout.tsx`, `eslint.config.js` | `pnpm run doctor`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, shared/web/runtime unit tests | Demo | In review |
-| **2** | `pr/date-serial` | Real calendar-date validation; numeric receipt serial past 999 | `packages/shared/src/dates.ts`, `applications.service.ts`, tests | Date boundaries, leap day, invalid day, 999→1000 helper + API create | Demo/pilot | In review |
-| **3** | `pr/api-hardening` | RLS boot assertion; `no-store` on API responses; CORS origin trim; minimal production health | `db.service.ts`, `runtime-config.ts`, `main.ts`, `http/no-store.interceptor.ts`, `app.module.ts`, `health.controller.ts`, tests | Unit for role boundary/origin parse; supertest for headers and health | Pilot | In review |
-| **4** | `pr/e2e-coverage` | Playwright coverage for return/override, isolation, enquiry validation, risky sanction | `apps/web/e2e/**` | E2E on mobile Bangla journey | Pilot | In review |
-| **5** | `pr/security-headers` | Static security headers + report-only CSP; header E2E | `apps/web/next.config.ts`, `apps/web/src/app/csp-report/route.ts`, `apps/web/e2e/headers.spec.ts`, docs | Header smoke + Playwright request | Pilot | In review |
+| **1** | `pr/release-baseline` | Local harness, release pack, PR template, font build fix, lint globals | `AGENTS.md`, `docs/release/**`, `docs/LOCAL_HARNESS.md`, `scripts/**`, `.githooks/**`, `.github/**`, `.opencode/**`, `package.json`, `pnpm-workspace.yaml`, `README.md`, `.env.example`, `docker-compose.yml`, `apps/web/src/app/layout.tsx`, `eslint.config.js` | `pnpm run doctor`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, shared/web/runtime unit tests | Demo | Merged |
+| **2** | `pr/date-serial` | Real calendar-date validation; numeric receipt serial past 999 | `packages/shared/src/dates.ts`, `applications.service.ts`, tests | Date boundaries, leap day, invalid day, 999→1000 helper + API create | Demo/pilot | Merged |
+| **3** | `pr/api-hardening` | RLS boot assertion; `no-store` on API responses; CORS origin trim; minimal production health | `db.service.ts`, `runtime-config.ts`, `main.ts`, `http/no-store.interceptor.ts`, `app.module.ts`, `health.controller.ts`, tests | Unit for role boundary/origin parse; supertest for headers and health | Pilot | Merged |
+| **4** | `pr/e2e-coverage` | Playwright coverage for return/override, isolation, enquiry validation, risky sanction | `apps/web/e2e/**` | E2E on mobile Bangla journey | Pilot | Merged |
+| **5** | `pr/security-headers` | Static security headers + report-only CSP; header E2E | `apps/web/next.config.ts`, `apps/web/src/app/csp-report/route.ts`, `apps/web/e2e/headers.spec.ts`, docs | Header smoke + Playwright request | Pilot | Merged |
 | **6** | `pr/csp-strict` | Nonce middleware, inline-style removal, enforced CSP | `apps/web/src/middleware.ts`, components, `globals.css`, tests | CSP report-only → enforce; Lighthouse | Pilot/100 | Deferred |
 | **7** | `pr/cookie-session` | `HttpOnly` session cookie, CSRF/origin check, server-side auth | API auth, web session/middleware, tests | Login/logout/expiry/CSRF | Pilot | Deferred |
 | **8** | `pr/login-throttle` | Login rate limit/lockout and model-call quota | `auth.controller.ts`, guard, tests | 20 bad logins → 429; suggestion quota | Pilot | Deferred |
@@ -34,6 +34,26 @@ reviewable, has a single concern, and names the test that proves it. P0/P1 label
 PRs 6–8 are deliberately not in the first release. They change the auth/rendering model
 and need their own review window. Shipping them together with the baseline would make the
 rollback ambiguous.
+
+## Verification of the first release (commit `68184ec`)
+
+| Check | Result |
+|---|---|
+| `pnpm lint` | pass |
+| `pnpm typecheck` | pass |
+| `pnpm build` | pass after clearing `apps/web/.next`; web first-load JS 105–140 KB |
+| Shared tests | 102 passed |
+| Web unit tests | 7 passed |
+| API tests | 24 passed, including date validation, serial, RLS, `no-store`, headers on 401 |
+| Playwright | 8 passed on a production build, mobile 390×844, Bangla locale |
+| Database | `rupashree_test`, disposable; migrations and seed run |
+| Security headers | six static headers present; CSP report-only; enforced CSP absent |
+| RLS boot | app pool is `rupashree_app`, admin pool is the owner, assertion passes |
+| Known open | cookie session, login throttle, enforced CSP, model quota, live URL, backup/monitoring, pagination |
+
+Playwright ran on ports 3300/4300 because 3000/4000 were occupied by another app. The
+committed `apps/web/playwright.config.ts` still targets 3000/4000 for CI. The temporary
+config was deleted and is not committed.
 
 ## Merge rule
 

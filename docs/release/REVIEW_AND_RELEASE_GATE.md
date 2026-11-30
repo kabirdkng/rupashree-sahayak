@@ -93,8 +93,8 @@ to read, not just the behaviour to hope for.
 | A-06 | Error responses are Bangla and do not leak SQL. | `http-exception.filter.ts` | 400/401/403/404/409 have `messageBn`; unknown errors are generic. |
 | A-07 | Zod schemas are the boundary. | `workflow.service.ts:22-66`, `applications.service.ts:18-37`, `suggestions.controller.ts:8-13` | Unknown fields are ignored, bad shapes are 400. |
 | A-08 | The application number is unique under concurrent creates. | `applications.service.ts:137-146` | Advisory lock per block+FY; 8 concurrent creates get 8 numbers. |
-| A-09 | The application number survives 3-digit rollover. | `applications.service.ts:145-146` | **Currently fails at 1,000/year** (see R-05). Fix required for pilot. |
-| A-10 | Date input is a real calendar date. | `applications.service.ts:16`, `dates.ts:12-15` | **Currently regex-only** (see R-06). Fix required for pilot. |
+| A-09 | The application number survives 3-digit rollover. | `applications.service.ts`, `receipts.ts` | **Fixed:** numeric `MAX(substring(...))`; 999→1000 covered by shared tests. |
+| A-10 | Date input is a real calendar date. | `applications.service.ts`, `dates.ts` | **Fixed:** `isRealISODate` + zod refinement; invalid date returns 400 (`validation.e2e.ts`). |
 | A-11 | No endpoint can change state except the decision/assign/enquiry endpoints. | `applications.controller.ts` | A suggestion call leaves `state` unchanged. |
 | A-12 | AI outcome marking cannot move the file. | `workflow.service.ts:263-282` | `AI_OUTCOME` event only; state unchanged. |
 
@@ -109,12 +109,12 @@ to read, not just the behaviour to hope for.
 | S-05 | Login is rate-limited. | `auth.controller.ts` | **Currently no** (R-03). Add throttle before pilot. |
 | S-06 | Token is not in `localStorage`. | `session.ts` | **Currently is** (R-02). Move to `HttpOnly; Secure; SameSite` cookie before pilot. |
 | S-07 | RLS is enforced for every request. | `db.service.ts:32-49`, `001_init.sql:157-220` | `set_config` per transaction; app role is not owner/superuser. |
-| S-08 | RLS cannot silently be off. | `db.service.ts:20-22` | **Currently can** (R-04). Add a boot check that `current_user` is not owner and `rolbypassrls = false`. |
+| S-08 | RLS cannot silently be off. | `db.service.ts`, `runtime-config.ts` | **Fixed:** boot assertion rejects same role, superuser, or `BYPASSRLS`; test passes. |
 | S-09 | Enquiry officer only sees assigned files. | `001_init.sql:178-186`; `workflow.e2e.ts:82-88` | List and detail both 404/empty for unassigned. |
 | S-10 | Block isolation is real. | `001_init.sql:166-176`; `workflow.e2e.ts:66-80` | Haringhata cannot see Chakdaha. |
 | S-11 | Role checks happen in service, not only UI. | `applications.service.ts:130`, `workflow.service.ts:80-82` | Direct API call with wrong role is 403. |
-| S-12 | CORS allow-list is exact. | `main.ts:12` | **Currently no trim** (R-11). Fix before multi-origin deploy. |
-| S-13 | Health endpoint does not leak internals. | `health.controller.ts` | **Currently reveals AI/job mode** (R-10). Accept for demo, fix for pilot. |
+| S-12 | CORS allow-list is exact. | `main.ts`, `runtime-config.ts` | **Fixed:** `parseOrigins` trims, dedupes, drops blanks. |
+| S-13 | Health endpoint does not leak internals. | `health.controller.ts` | **Fixed for production:** returns `{ ok: true }`; local keeps diagnostics. |
 | S-14 | No secrets in the repo. | `.env.example`, git history | Only sample values; `JWT_SECRET` placeholder is rejected in production. |
 | S-15 | Production refuses sample secrets. | `runtime-config.ts` | `NODE_ENV=production` + short/sample secret exits. |
 
@@ -476,7 +476,7 @@ must be re-reviewed for a pilot.
 - Public seeded passwords in the README.
 - 12-hour JWT in `localStorage`.
 - No rate limiting, lockout, or MFA.
-- No CSP/security headers yet.
+- CSP is report-only; enforcement and strict nonce styles/scripts are still open.
 - No pagination or load test.
 - No backup/restore drill documented.
 - No retention/deletion policy.
