@@ -149,6 +149,12 @@ describe('what is sent to the model', () => {
     ['spaced EPIC', 'WBX 1234567'],
     ['EPIC with spaces between the letters', 'W B X 1234567'],
     ['compact EPIC', 'ABC1234567'],
+    ['Bangla digits across lines', '১২৩৪\n৫৬৭৮\n৯০১২'],
+    ['a phone across a line break', '98300\n12345'],
+    ['an EPIC across a line break', 'WBX\n1234567'],
+    ['digits across CRLF', '1234\r\n5678\r\n9012'],
+    ['digits across a unicode line separator', '1234\u20285678\u20289012'],
+    ['a fake comma grouping', '1234,5678,9012'],
   ] as const;
 
   it.each(hidden)('redacts %s', (_label, raw) => {
@@ -164,6 +170,15 @@ describe('what is sent to the model', () => {
     ['a slash date', 'বিয়ে 30/11/2026।', ['30/11/2026']],
     ['an application number', 'আবেদন 001/2026-27 জমা।', ['001/2026-27']],
     ['a Bangla-digit application number', 'আবেদন ০০১/২০২৬-২৭ জমা।', ['০০১/২০২৬-২৭']],
+    ['a dotted date', 'বিয়ে 18.01.2027।', ['18.01.2027']],
+    ['a Bangla dotted date', 'বিয়ে ১৮.০১.২০২৭।', ['১৮.০১.২০২৭']],
+    ['an ISO date', 'বিয়ে 2027-01-18।', ['2027-01-18']],
+    ['a time', 'সকাল 10:30 এ।', ['10:30']],
+    ['a date and an amount', '18/01/2027 ২৫,০০০ টাকা', ['18/01/2027', '২৫,০০০']],
+    ['two Indian amounts', '২৫,০০০ / ১,২০,০০০', ['২৫,০০০', '১,২০,০০০']],
+    ['an amount and a financial year', '₹1,20,000 (2025-26)', ['1,20,000', '2025-26']],
+    ['two dates with a comma', '18/01/2027, 19/01/2027', ['18/01/2027', '19/01/2027']],
+    ['two Bangla times', '১০:৩০, ১২:৪৫', ['১০:৩০', '১২:৪৫']],
   ])('keeps %s', (_label, text, parts) => {
     const redacted = redactSensitiveNumbers(text);
     for (const part of parts) expect(redacted).toContain(part);

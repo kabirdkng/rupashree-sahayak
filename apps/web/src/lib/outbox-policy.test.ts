@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partitionOutbox, outboxAction } from './outbox-policy';
+import { DROPPED_UNOWNED_NOTE, partitionOutbox, outboxAction } from './outbox-policy';
 
 describe('outbox after a failed submit', () => {
   it('keeps the report when the token has expired', () => {
@@ -24,6 +24,11 @@ describe('outbox items saved before they were tagged with a user', () => {
       keep: [{ ...legacy, userId: 'officer-1' }],
       dropIds: [],
     });
+  });
+
+  it('says an old report on this phone was cleared', () => {
+    expect(DROPPED_UNOWNED_NOTE).toBe('এই ফোনের একটা পুরনো রিপোর্ট মুছে দেওয়া হলো।');
+    expect(DROPPED_UNOWNED_NOTE).not.toContain('এনকোয়ারি');
   });
 
   it('drops an untagged report for anyone else', () => {

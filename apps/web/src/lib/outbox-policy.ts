@@ -18,7 +18,7 @@ export type StoredOutboxItem = {
   body: Record<string, unknown>;
 };
 
-export const DROPPED_UNOWNED_NOTE = 'একটা পুরনো রিপোর্ট এই ফোনে ছিল। সেটা এনকোয়ারি অফিসারের নয়, তাই বাদ দেওয়া হলো।';
+export const DROPPED_UNOWNED_NOTE = 'এই ফোনের একটা পুরনো রিপোর্ট মুছে দেওয়া হলো।';
 
 /** An untagged report is only kept for the enquiry officer. Anyone else causes it to be dropped. */
 export function partitionOutbox(

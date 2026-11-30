@@ -299,6 +299,8 @@ describe('AI suggestions stay out of the decision', () => {
           'Mob 9830012345 এবং Tel 98300 12345 এবং Acc 12345678901234 এবং SBI 123456789012।',
           '1234  5678  9012 এবং 98300  12345 এবং 1234 . 5678 . 9012।',
           '1234_5678_9012 এবং 1234,5678,9012 এবং 1234|5678|9012 এবং (98300) 12345।',
+          'লাইন ১২৩৪\n৫৬৭৮\n৯০১২ এবং 98300\n12345 এবং WBX\n1234567।',
+          'তারিখ 18.01.2027 এবং 2027-01-18 এবং সময় 10:30।',
         ].join(' '),
       });
     expect(suggestion.status).toBe(200);
@@ -342,9 +344,18 @@ describe('AI suggestions stay out of the decision', () => {
       '1234,5678,9012',
       '1234|5678|9012',
       '(98300) 12345',
+      '১২৩৪\n৫৬৭৮\n৯০১২',
+      '98300\n12345',
+      'WBX\n1234567',
+      '98300',
+      '১২৩৪',
+      '1234567',
     ]) {
       expect(payload).not.toContain(secret);
     }
+    expect(payload).toContain('18.01.2027');
+    expect(payload).toContain('2027-01-18');
+    expect(payload).toContain('10:30');
   });
 });
 

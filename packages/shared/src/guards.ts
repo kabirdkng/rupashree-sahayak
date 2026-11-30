@@ -104,8 +104,8 @@ function isAsciiLetter(char: string): boolean {
   return (char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z');
 }
 
-function isNewline(char: string): boolean {
-  return char === '\n' || char === '\r';
+function isAsciiDigit(char: string): boolean {
+  return char >= '0' && char <= '9';
 }
 
 /** Fold every decimal digit to ASCII and drop zero-width characters. Other characters stay. */
@@ -136,28 +136,100 @@ function isRealDate(day: number, month: number, year: number): boolean {
 }
 
 function isSingleDate(slice: string): boolean {
-  const match = /^(\d{2})([-/])(\d{2})\2(\d{4})$/.exec(slice);
-  if (!match) return false;
-  return isRealDate(Number(match[1]), Number(match[3]), Number(match[4]));
+  const dayFirst = /^(\d{2})([-/])(\d{2})\2(\d{4})$/.exec(slice);
+  if (dayFirst) return isRealDate(Number(dayFirst[1]), Number(dayFirst[3]), Number(dayFirst[4]));
+  const dotted = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(slice);
+  if (dotted) return isRealDate(Number(dotted[1]), Number(dotted[2]), Number(dotted[3]));
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(slice);
+  if (iso) return isRealDate(Number(iso[3]), Number(iso[2]), Number(iso[1]));
+  return false;
 }
 
-/** A date, a pair of dates, or this app's application number. Anything else of 8 digits or more goes. */
+function isIndianAmount(slice: string): boolean {
+  return /^\d{1,2}(,\d{2})*,\d{3}$/.test(slice);
+}
+
+function isFinancialYear(slice: string): boolean {
+  const match = /^(\d{4})-(\d{2})$/.exec(slice);
+  if (!match) return false;
+  const year = Number(match[1]);
+  if (year < 1900 || year > 2100) return false;
+  return Number(match[2]) === (year + 1) % 100;
+}
+
+function isYear(slice: string): boolean {
+  return /^\d{4}$/.test(slice) && Number(slice) >= 1900 && Number(slice) <= 2100;
+}
+
+function isTime(slice: string): boolean {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(slice);
+  if (!match) return false;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  return hour <= 23 && minute <= 59;
+}
+
+function isSafePart(slice: string): boolean {
+  return isSingleDate(slice)
+    || isIndianAmount(slice)
+    || isFinancialYear(slice)
+    || isYear(slice)
+    || /^\d{6}$/.test(slice)
+    || isTime(slice)
+    || /^\d{3}\/\d{4}-\d{2}$/.test(slice);
+}
+
+/** A date, a pair of dates, or this app's application number. */
 function isAllowedRun(slice: string): boolean {
-  if (isSingleDate(slice)) return true;
-  const pair = /^(\d{2}[-/]\d{2}[-/]\d{4})\s+(\d{2}[-/]\d{2}[-/]\d{4})$/.exec(slice);
-  if (pair && isSingleDate(pair[1]) && isSingleDate(pair[2])) return true;
-  return /^\d{3}\/\d{4}-\d{2}$/.test(slice);
+  if (isSafePart(slice)) return true;
+  const pair = /^(\d{2}[-/.]\d{2}[-/.]\d{4}|\d{4}-\d{2}-\d{2})\s+(\d{2}[-/.]\d{2}[-/.]\d{4}|\d{4}-\d{2}-\d{2})$/.exec(slice);
+  return Boolean(pair && isSingleDate(pair[1]) && isSingleDate(pair[2]));
 }
 
 function separatorBetween(text: string, from: number, to: number): boolean {
   for (let index = from; index < to; index += 1) {
     const char = text[index];
-    if (isLetter(char) || isNewline(char) || (char >= '0' && char <= '9')) return false;
+    if (isLetter(char) || isAsciiDigit(char)) return false;
   }
   return true;
 }
 
-/** Maximal runs of digits joined by any number of non-letter, non-newline characters. */
+/** Length of a clean split marker at this index, or 0. A double space is not one. */
+function delimiterLength(slice: string, index: number): number {
+  if (slice.startsWith(', ', index)) return 2;
+  if (slice.startsWith(' / ', index)) return 3;
+  if (slice[index] === '(') return 1;
+  if (slice[index] === ' ' && slice[index + 1] !== ' ' && !slice.startsWith(' / ', index)) return 1;
+  return 0;
+}
+
+/**
+ * Split a run on ', ', ' / ', a single space, or '('.
+ * Null means the split is not clean, so the whole run should be judged together.
+ */
+function splitRun(slice: string): Array<{ text: string; from: number; to: number }> | null {
+  const parts: Array<{ text: string; from: number; to: number }> = [];
+  let index = 0;
+  while (index < slice.length) {
+    if (parts.length > 0) {
+      let next = delimiterLength(slice, index);
+      if (next === 0) return null;
+      index += next;
+      while (index < slice.length && (next = delimiterLength(slice, index)) > 0) index += next;
+      if (index >= slice.length) return null;
+    }
+    const from = index;
+    while (index < slice.length && delimiterLength(slice, index) === 0) {
+      if (!/[0-9\-/.,:]/.test(slice[index])) return null;
+      index += 1;
+    }
+    if (index === from) return null;
+    parts.push({ text: slice.slice(from, index), from, to: index });
+  }
+  return parts.length ? parts : null;
+}
+
+/** Maximal runs of digits joined by anything that is not a letter, including line breaks. */
 function digitRuns(text: string): Array<{ from: number; to: number; digits: number }> {
   const runs: Array<{ from: number; to: number; digits: number }> = [];
   let index = 0;
@@ -178,12 +250,12 @@ function digitRuns(text: string): Array<{ from: number; to: number; digits: numb
         cursor += 1;
         continue;
       }
-      if (isLetter(char) || isNewline(char)) break;
+      if (isLetter(char)) break;
       let look = cursor + 1;
-      while (look < text.length && !(text[look] >= '0' && text[look] <= '9') && !isLetter(text[look]) && !isNewline(text[look])) {
+      while (look < text.length && !isAsciiDigit(text[look]) && !isLetter(text[look])) {
         look += 1;
       }
-      if (look < text.length && text[look] >= '0' && text[look] <= '9' && separatorBetween(text, cursor, look)) {
+      if (look < text.length && isAsciiDigit(text[look]) && separatorBetween(text, cursor, look)) {
         cursor = look;
         continue;
       }
@@ -208,7 +280,7 @@ function epicRuns(text: string): Array<{ from: number; to: number }> {
       cursor += 1;
       if (letters === 3) break;
       let look = cursor;
-      while (look < text.length && !isAsciiLetter(text[look]) && !(text[look] >= '0' && text[look] <= '9') && !isNewline(text[look])) {
+      while (look < text.length && !isAsciiLetter(text[look]) && !isAsciiDigit(text[look])) {
         look += 1;
       }
       if (look < text.length && isAsciiLetter(text[look]) && separatorBetween(text, cursor, look)) cursor = look;
@@ -216,27 +288,27 @@ function epicRuns(text: string): Array<{ from: number; to: number }> {
     }
     if (letters !== 3) continue;
     let look = cursor;
-    while (look < text.length && !(text[look] >= '0' && text[look] <= '9') && !isLetter(text[look]) && !isNewline(text[look])) {
+    while (look < text.length && !isAsciiDigit(text[look]) && !isLetter(text[look])) {
       look += 1;
     }
-    if (look >= text.length || !(text[look] >= '0' && text[look] <= '9')) continue;
+    if (look >= text.length || !isAsciiDigit(text[look])) continue;
     let digits = 0;
     let last = look;
     cursor = look;
     while (digits < 7 && cursor < text.length) {
-      if (text[cursor] >= '0' && text[cursor] <= '9') {
+      if (isAsciiDigit(text[cursor])) {
         digits += 1;
         last = cursor;
         cursor += 1;
         if (digits === 7) break;
         continue;
       }
-      if (isLetter(text[cursor]) || isNewline(text[cursor])) break;
+      if (isLetter(text[cursor])) break;
       let next = cursor + 1;
-      while (next < text.length && !(text[next] >= '0' && text[next] <= '9') && !isLetter(text[next]) && !isNewline(text[next])) {
+      while (next < text.length && !isAsciiDigit(text[next]) && !isLetter(text[next])) {
         next += 1;
       }
-      if (next < text.length && text[next] >= '0' && text[next] <= '9' && separatorBetween(text, cursor, next)) cursor = next;
+      if (next < text.length && isAsciiDigit(text[next]) && separatorBetween(text, cursor, next)) cursor = next;
       else break;
     }
     if (digits === 7) found.push({ from: index, to: last + 1 });
@@ -248,19 +320,34 @@ function toOriginal(span: { from: number; to: number }, map: Normalised): [numbe
   return [map.start[span.from], map.end[span.to - 1]];
 }
 
+/** Spans inside a run that are not a date, an amount, a year, a pin, or a time. Null keeps the whole run. */
+function unsafeWithinRun(slice: string, digits: number): Array<[number, number]> | null {
+  if (isAllowedRun(slice)) return null;
+  if (digits >= 10 && digits <= 12 && /^[\d ]+$/.test(slice) && slice.includes(' ')) return [[0, slice.length]];
+  const parts = splitRun(slice);
+  if (!parts) return [[0, slice.length]];
+  const unsafe = parts.filter((part) => !isSafePart(part.text));
+  if (unsafe.length === parts.length) return [[0, slice.length]];
+  return unsafe.map((part) => [part.from, part.to]);
+}
+
 /**
  * Remove long numbers and voter-card numbers.
- * Digits in any script count. Separators between them do not split the number.
- * A real dd-mm-yyyy or dd/mm/yyyy date, a pair of those dates, and an application
- * number (001/2026-27, including Bangla digits) are kept.
+ * Digits in any script count, and line breaks count as joins.
+ * A real date, a rupee amount, a year, a pin, or a time can stay when the run
+ * splits cleanly into those. An application number stays too.
  */
 export function redactSensitiveNumbers(text: string): string {
   const map = normalise(text);
   const spans: Array<[number, number]> = [];
   for (const run of digitRuns(map.text)) {
     if (run.digits < 8) continue;
-    if (isAllowedRun(map.text.slice(run.from, run.to))) continue;
-    spans.push(toOriginal(run, map));
+    const slice = map.text.slice(run.from, run.to);
+    const unsafe = unsafeWithinRun(slice, run.digits);
+    if (!unsafe) continue;
+    for (const [from, to] of unsafe) {
+      spans.push(toOriginal({ from: run.from + from, to: run.from + to }, map));
+    }
   }
   for (const epic of epicRuns(map.text)) spans.push(toOriginal(epic, map));
   if (!spans.length) return text;
