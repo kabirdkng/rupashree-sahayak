@@ -1,0 +1,49 @@
+# Rupashree API on the existing DigitalOcean droplet.
+#
+# Copy to /opt/rupashree/docker-compose.yml. The web app stays on Vercel; Caddy on this
+# droplet publishes the API at https://kompact.app/rupashree-api.
+#
+# Only the API runs here. Postgres is Neon (external) and Redis is off for the pilot.
+services:
+  rupashree-api:
+    build:
+      context: ./repo
+      dockerfile: Dockerfile
+    image: rupashree-api:latest
+    restart: unless-stopped
+    env_file: .env
+    # Caddy reaches the service as rupashree-api:4000 on the existing Kompact network.
+    # The loopback publish is for host-side health checks and the deploy script's poll.
+    ports:
+      - '127.0.0.1:4001:4000'
+    expose:
+      - '4000'
+    networks:
+      - kompact
+    # Hard runtime cap so the API cannot crowd out the Kompact stack on the same droplet.
+    mem_limit: 512m
+    healthcheck:
+      # node:22-alpine in the image, so fetch is available without curl or wget.
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:4000/ready')
+          .then((res) => process.exit(res.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+networks:
+  # Created by the Kompact stack. Do not let compose create or remove it.
+  kompact:
+    external: true
+    name: kompact_default

@@ -1,0 +1,27 @@
+[Unit]
+Description=Rupashree API deploy (one-shot)
+Documentation=file:///opt/rupashree/README.md
+After=network-online.target docker.service
+Wants=network-online.target
+# Not started by the webhook: the webhook spawns deploy.sh directly. This unit is the
+# manual/CI entry point and uses the same script, lock, and log.
+ConditionPathExists=/opt/rupashree/deploy.sh
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/rupashree
+# docker compose reads /opt/rupashree/.env through the service's env_file, so the deploy
+# process itself does not need the API secrets in its environment.
+Environment=NODE_ENV=production
+ExecStart=/opt/rupashree/deploy.sh
+TimeoutStartSec=1800
+RemainAfterExit=no
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/rupashree
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rupashree-deploy
