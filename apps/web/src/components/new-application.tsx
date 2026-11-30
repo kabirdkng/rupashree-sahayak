@@ -71,7 +71,7 @@ export function NewApplication({ session }: { session: Session }) {
     <Shell session={session}>
       <h2 className="page">নতুন আবেদন</h2>
       <p className="lede">রেজিস্টারে যেমন নম্বর ওঠে, এখানেও তেমন। সব তথ্য বানানো, আসল কাউকে লিখবেন না।</p>
-      {error && <div className="banner bad">{error}</div>}
+      {error && <div className="banner bad" role="alert">{error}</div>}
       <form onSubmit={(event) => void submit(event)}>
         <label className="field"><span>গ্রাম পঞ্চায়েত</span>
           <select className="full" value={form.gpId} onChange={(event) => set('gpId', event.target.value)}>

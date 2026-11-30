@@ -74,7 +74,7 @@ export function Shell({ session, children }: { session: Session; children: React
         </nav>
       </header>
       <main className="wrap">
-        {outboxNote && <div className="banner bad">{outboxNote}</div>}
+        {outboxNote && <div className="banner bad" role="alert">{outboxNote}</div>}
         {children}
       </main>
     </>

@@ -53,7 +53,7 @@ export function CaseScreen({ session, id }: { session: Session; id: string }) {
   if (!app) {
     return (
       <Shell session={session}>
-        {error ? <div className="banner bad">{error}</div> : <p>আবেদন খুলছে…</p>}
+        {error ? <div className="banner bad" role="alert">{error}</div> : <p>আবেদন খুলছে…</p>}
       </Shell>
     );
   }
@@ -78,9 +78,9 @@ export function CaseScreen({ session, id }: { session: Session; id: string }) {
       <p className="quiet"><Link href="/">← তালিকায় ফিরুন</Link></p>
       <div className="case-top">
         <div>
-          <h2 className="page" style={{ marginTop: 0 }}>{app.applicantName}</h2>
+          <h2 className="page case-title">{app.applicantName}</h2>
           <p className="quiet">{app.gpNameBn} · {app.villageBn}</p>
-          <p style={{ fontWeight: 700, margin: '6px 0 0' }}>{STATE_LABELS[app.state].bn}</p>
+          <p className="state-line">{STATE_LABELS[app.state].bn}</p>
           <span className="en">{STATE_LABELS[app.state].en}</span>
         </div>
         <div className={`days ${tone}`}>{daysText}</div>
@@ -91,7 +91,7 @@ export function CaseScreen({ session, id }: { session: Session; id: string }) {
       </p>
       <p className="quiet">বর: {app.groomName}। অ্যাকাউন্টের শেষ চার সংখ্যা: {app.bankLast4 ?? 'নেই'}। IFSC: {app.ifsc ?? 'নেই'}।</p>
       <p><Link href={`/applications/${app.id}/history`}>ইতিহাস দেখুন</Link></p>
-      {error && <div className="banner bad">{error}</div>}
+      {error && <div className="banner bad" role="alert">{error}</div>}
       {canScrutinise && <Scrutiny app={app} onChange={setApp} />}
       {canAssign && (
         <section className="card">

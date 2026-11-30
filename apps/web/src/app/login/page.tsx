@@ -41,10 +41,10 @@ export default function LoginPage() {
   return (
     <main className="wrap">
       <form className="card login-card" onSubmit={(event) => void submit(event)}>
-        <h1 style={{ marginTop: 0 }}>রূপশ্রী সহায়ক</h1>
+        <h1 className="login-title">রূপশ্রী সহায়ক</h1>
         <p>হরিণঘাটা ব্লক · আবেদন যাচাই, এনকোয়ারি, অনুমোদন</p>
         {notice && <div className="banner">{notice}</div>}
-        {error && <div className="banner bad">{error}</div>}
+        {error && <div className="banner bad" role="alert">{error}</div>}
         <label className="field">
           <span>ব্যবহারকারীর নাম</span>
           <input

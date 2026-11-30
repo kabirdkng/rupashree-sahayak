@@ -69,19 +69,18 @@ release-candidate run. If `pnpm build` reports a missing `.next/types/.../page.t
 | Proxy | **P1** | Browser calls `/api` on the web origin; Next proxies to the API so cookies are same-site. | `next.config.ts`, `api.ts`; Playwright journey. |
 | R-10 | **P2** | Production `/health` returns only `{ ok: true }`; local keeps diagnostics. | `health.controller.ts`. |
 | R-11 | **P2** | CORS origins are trimmed, deduped, and empty entries dropped. | `parseOrigins`, unit tests. |
-| R-01 | **P0 partial** | Baseline security headers + report-only CSP landed. Enforcement is still open. | `next.config.ts`, `csp-report/route.ts`, `headers.spec.ts`. |
+| R-01 | **P0 resolved on `pr/strict-csp`** | Static security headers + enforced, nonce-based CSP; inline styles moved to `globals.css`. Not merged yet. | `middleware.ts`, `next.config.ts`, `globals.css`, `headers.spec.ts`. |
 
 ### Open findings
 
 | ID | Severity | Finding |
 |---|---|---|
-| R-01 | **P0** | CSP is report-only. A nonce middleware, inline-style removal, and enforced CSP are still needed. |
 | R-08 | **P1** | No per-user limit or budget on model calls. |
 | R-09 | **P1** | README still has `[LIVE_URL]`; no live deployment address. |
 | R-12 | **P2** | Enquiry idempotency replay does not compare the payload. |
 | R-13 | **P2** | Lists, history, and metrics have no pagination. |
 | R-14 | **P2** | No graceful shutdown, readiness/liveness split, structured logs, or alerting. |
-| R-15 | **P2** | Dashboard tab semantics and error/loading announcements are incomplete. |
+| R-15 | **P2 partial** | Main screens use a labelled filter group, `role="alert"` error banners, and 48px topbar targets; a full a11y audit is still open. |
 
 ### What is genuinely strong
 

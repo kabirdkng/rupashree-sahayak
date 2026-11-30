@@ -40,10 +40,16 @@ export function Overview({ session }: { session: Session }) {
       <p className="lede">
         {meta?.block ? `${meta.block.nameBn} ব্লক, ${meta.block.districtBn}` : 'ব্লক'}। পেমেন্টের শেষ তারিখ ধরে সাজানো, বিয়ের ৫ দিন আগে। এখানে কোনো মডেল কাজ করে না।
       </p>
-      {error && <div className="banner bad">{error}</div>}
-      <div className="filters" role="tablist">
+      {error && <div className="banner bad" role="alert">{error}</div>}
+      <div className="filters" role="group" aria-label="আবেদনের ছাঁকনি">
         {FILTERS.map((item) => (
-          <button key={item.id} type="button" className={filter === item.id ? 'on' : ''} onClick={() => setFilter(item.id)}>
+          <button
+            key={item.id}
+            type="button"
+            className={filter === item.id ? 'on' : ''}
+            aria-pressed={filter === item.id}
+            onClick={() => setFilter(item.id)}
+          >
             {item.label}
           </button>
         ))}
@@ -67,7 +73,7 @@ export function Overview({ session }: { session: Session }) {
               <div>
                 <h2>{item.applicantName}</h2>
                 <p className="quiet">{item.gpNameBn} · {item.villageBn}</p>
-                <p style={{ margin: '6px 0 0', fontWeight: 700 }}>{STATE_LABELS[item.state].bn}</p>
+                <p className="state-line">{STATE_LABELS[item.state].bn}</p>
                 <span className="en">{STATE_LABELS[item.state].en}</span>
               </div>
               <div className={badge.className} data-testid="days-left">{badge.text}</div>

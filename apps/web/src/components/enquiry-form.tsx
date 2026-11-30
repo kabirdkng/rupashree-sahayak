@@ -137,8 +137,8 @@ export function EnquiryForm({ app, onChange }: { app: CaseDetail; onChange: (nex
       <h2>এনকোয়ারি রিপোর্ট</h2>
       <span className="en">Enquiry report</span>
       <p className="quiet">গ্রাম পঞ্চায়েতের সেক্রেটারি বা নির্বাহী সহকারীর সঙ্গে বাড়ি গিয়ে ভরুন।</p>
-      {error && <div className="banner bad">{error}</div>}
-      {offlineNote && <div className="banner">{offlineNote}</div>}
+      {error && <div className="banner bad" role="alert">{error}</div>}
+      {offlineNote && <div className="banner" role="status">{offlineNote}</div>}
       <label className="field">
         <span>পঞ্চায়েত সেক্রেটারির নাম</span>
         <input className="full" value={draft.gpSecretaryName ?? ''} onChange={(event) => patch({ ...draft, gpSecretaryName: event.target.value })} />
@@ -153,8 +153,8 @@ export function EnquiryForm({ app, onChange }: { app: CaseDetail; onChange: (nex
         const hint = suggested.get(point.id);
         const value = draft.answers?.[point.id] ?? '';
         return (
-          <div key={point.id} style={{ marginTop: 16 }}>
-            <p style={{ margin: '0 0 6px', fontWeight: 700 }}>{point.questionBn}</p>
+          <div key={point.id} className="enquiry-point">
+            <p className="point-question">{point.questionBn}</p>
             <span className="en">{point.en}</span>
             {hint?.quote && <p className="quote">নোট থেকে: “{hint.quote}”</p>}
             {hint?.value === 'NOT_SURE' && <p className="quiet">খসড়ায় এটা পরিষ্কার নয়। নিজে দিন।</p>}
@@ -168,7 +168,7 @@ export function EnquiryForm({ app, onChange }: { app: CaseDetail; onChange: (nex
       })}
       <h3>পাঁচজন সাক্ষী</h3>
       {(draft.witnesses ?? []).map((witness, index) => (
-        <div key={index} className="card" data-testid={`witness-${index}`} style={{ background: '#fff' }}>
+        <div key={index} className="card witness-card" data-testid={`witness-${index}`}>
           <label className="field"><span>নাম</span><input className="full" value={witness.name} onChange={(event) => editWitness(draft, index, { name: event.target.value }, patch)} /></label>
           <label className="field"><span>ঠিকানা</span><input className="full" value={witness.address} onChange={(event) => editWitness(draft, index, { address: event.target.value }, patch)} /></label>
           <label className="field"><span>ফোন (ইংরেজি সংখ্যা)</span><input className="full" inputMode="numeric" value={witness.phone} onChange={(event) => editWitness(draft, index, { phone: event.target.value }, patch)} /></label>
@@ -180,7 +180,7 @@ export function EnquiryForm({ app, onChange }: { app: CaseDetail; onChange: (nex
       ))}
       <h3>সুপারিশ</h3>
       <span className="en">Recommended for sanction</span>
-      <div className="choice" style={{ gridTemplateColumns: '1fr 1fr' }}>
+      <div className="choice choice-2">
         <button type="button" className={draft.recommend === true ? 'on-yes' : ''} onClick={() => patch({ ...draft, recommend: true })}>হ্যাঁ, অনুমোদন করা যায়</button>
         <button type="button" className={draft.recommend === false ? 'on-no' : ''} onClick={() => patch({ ...draft, recommend: false })}>না</button>
       </div>

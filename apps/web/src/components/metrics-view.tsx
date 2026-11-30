@@ -25,7 +25,7 @@ export function MetricsView({ session }: { session: Session }) {
     <Shell session={session}>
       <h2 className="page">হিসাব</h2>
       <p className="lede">সব সংখ্যা এই ব্লকের ঘটনা থেকে। মূল মাপ: অনুমোদিত টাকা বিয়ের অন্তত ৫ দিন আগে গেছে কি না।</p>
-      {error && <div className="banner bad">{error}</div>}
+      {error && <div className="banner bad" role="alert">{error}</div>}
       {data && (
         <>
           <section className="card">

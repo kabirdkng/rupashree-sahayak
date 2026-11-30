@@ -30,7 +30,7 @@ export function History({ session, id }: { session: Session; id: string }) {
       <p className="quiet"><Link href={`/applications/${id}`}>← আবেদনে ফিরুন</Link></p>
       <h2 className="page">ইতিহাস</h2>
       <p className="lede">কে কী করেছেন, কখন। খসড়া আলাদা করে দেখানো। এটা মুছে ফেলা যায় না।</p>
-      {error && <div className="banner bad">{error}</div>}
+      {error && <div className="banner bad" role="alert">{error}</div>}
       <ol className="timeline" data-testid="history-list">
         {events?.map((event) => {
           const label = ACTION_LABELS[event.type as keyof typeof ACTION_LABELS]?.bn

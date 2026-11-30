@@ -92,7 +92,7 @@ export function Scrutiny({
     <section className="card">
       <h2>প্রাথমিক যাচাই</h2>
       <span className="en">Primary scrutiny</span>
-      {error && <div className="banner bad">{error}</div>}
+      {error && <div className="banner bad" role="alert">{error}</div>}
       <h3>নিয়ম</h3>
       {rules.filter((rule) => rule.severity === 'hard' || !rule.ok).map((rule) => (
         <div className="rule" key={rule.id}>

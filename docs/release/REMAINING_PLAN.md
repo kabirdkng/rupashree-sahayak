@@ -7,8 +7,8 @@ data. This plan closes the remaining P0/P1 items in small PRs.
 
 1. **Login throttle + model quota** — smallest P0/P1 pair, API-only, directly reduces abuse.
 2. **Cookie session** — removes the token from JavaScript; touches API auth + web session.
-3. **Strict CSP** — needs nonce middleware and inline-style removal; do it after the
-   session migration so the auth surface is stable.
+3. **Strict CSP** — implemented on `pr/strict-csp` (nonce middleware, inline-style
+   removal); it waits for its own review and rollback window.
 4. **Ops readiness** — readiness endpoint, graceful shutdown, structured logs, backup
    runbook.
 5. **Pagination + load test** — only if the pilot block exceeds the current list size.
@@ -57,22 +57,25 @@ Redis/Postgres. Document this in the PR.
 
 **Rollback:** keep the bearer path; revert the web client first, then the API.
 
-## PR 8 — Strict CSP (next)
+## PR 8 — Strict CSP (implemented on `pr/strict-csp`, in review)
 
-**Priority:** P0. **Status:** report-only headers are live; enforcement is the next PR.
+**Priority:** P0. **Status:** enforced with a per-request nonce on `pr/strict-csp`. The
+released demo on `main` keeps the report-only header until this merges.
 
-**Scope**
+**Scope (implemented)**
 
-- `apps/web/src/middleware.ts`: per-request nonce, `Content-Security-Policy` (enforcing),
-  `Report-To`.
-- Remove every `style={{ ... }}` in `apps/web/src/components` and pages; add classes.
-- Keep the report-only rollout for one week, then enforce.
-- Ensure Next applies the nonce to its inline scripts; verify rendered HTML.
+- `apps/web/src/middleware.ts`: per-request nonce, enforcing `Content-Security-Policy` on
+  the request and response; `report-uri /csp-report`.
+- `next.config.ts` keeps only the static security headers, so there is one CSP header.
+- Every `style={{ ... }}` in `apps/web/src` moved to a class in `globals.css`.
+- The root layout is `force-dynamic` so a cached prerender cannot serve nonce-less scripts.
 - Tests: headers spec expects enforcing CSP; no `unsafe-inline`/`unsafe-eval` in
-  production; Playwright journey with the console free of CSP violations.
-- Lighthouse: rerun after enforcement; LCP/TBT may move.
+  production; every inline script on `/login` has a nonce; full Playwright journey with no
+  CSP console errors.
+- Lighthouse: rerun after merge; LCP/TBT may move because pages are now dynamic.
 
-**Rollback:** switch the header back to `Content-Security-Policy-Report-Only`.
+**Rollback:** send the same policy as `Content-Security-Policy-Report-Only` and drop the
+enforcing header from `middleware.ts`.
 
 ## PR 9 — Ops readiness
 

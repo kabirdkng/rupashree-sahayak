@@ -92,7 +92,7 @@ export function Sanction({
     <section className="card" data-testid="sanction-panel">
       <h2>অনুমোদন</h2>
       <span className="en">Sanction</span>
-      {error && <div className="banner bad">{error}</div>}
+      {error && <div className="banner bad" role="alert">{error}</div>}
       <p data-testid="case-summary">{summary?.guardResult === 'PASSED' && summary.output.summaryBn ? summary.output.summaryBn : app.summaryBn}</p>
       {summary && <div className="banner">{guardNote(summary.guardResult)}</div>}
       <button className="btn" type="button" disabled={busy} onClick={() => void draftSummary()}>আরেকটু ছোট সারাংশ চাই</button>

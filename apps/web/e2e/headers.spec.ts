@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('security headers are set on every route, and CSP is report-only', async ({ request }) => {
+test('security headers are set on every route and CSP is enforced', async ({ request }) => {
   const response = await request.get('/login');
   expect(response.status()).toBe(200);
 
@@ -14,20 +14,25 @@ test('security headers are set on every route, and CSP is report-only', async ({
   expect(headers['cross-origin-opener-policy']).toBe('same-origin');
   expect(headers['cross-origin-resource-policy']).toBe('same-origin');
 
-  const reportOnly = headers['content-security-policy-report-only'];
-  expect(reportOnly).toBeDefined();
-  expect(reportOnly).toContain("default-src 'self'");
-  expect(reportOnly).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
-  expect(reportOnly).toContain("style-src 'self' 'unsafe-inline'");
-  expect(reportOnly).toContain("connect-src 'self'");
-  expect(reportOnly).toContain("object-src 'none'");
-  expect(reportOnly).toContain("base-uri 'self'");
-  expect(reportOnly).toContain("form-action 'self'");
-  expect(reportOnly).toContain("frame-ancestors 'none'");
-  expect(reportOnly).toContain('report-uri /csp-report');
-
-  // Enforcing CSP lands in a later PR; this one must not block anything.
-  expect(headers['content-security-policy']).toBeUndefined();
+  // Enforcing CSP only. A report-only header alongside it would be a second policy.
+  const csp = headers['content-security-policy'];
+  expect(csp).toBeDefined();
+  expect(headers['content-security-policy-report-only']).toBeUndefined();
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+  expect(csp).toContain("style-src 'self'");
+  expect(csp).toContain("connect-src 'self'");
+  expect(csp).toContain("object-src 'none'");
+  expect(csp).toContain("base-uri 'self'");
+  expect(csp).toContain("form-action 'self'");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("frame-src 'none'");
+  expect(csp).toContain("media-src 'none'");
+  expect(csp).toContain("manifest-src 'self'");
+  expect(csp).toContain("worker-src 'self' blob:");
+  expect(csp).toContain('report-uri /csp-report');
+  expect(csp).not.toContain('unsafe-inline');
+  expect(csp).not.toContain('unsafe-eval');
 
   // HSTS is production-only, so a non-production run may omit it. If it is present it
   // must be the production value, not a localhost-pinning variant.
@@ -49,4 +54,35 @@ test('the CSP report endpoint accepts a report and returns 204', async ({ reques
   });
 
   expect(response.status()).toBe(204);
+});
+
+test('every inline script on /login carries the per-request nonce', async ({ page }) => {
+  const cspErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const text = message.text();
+    if (/content security policy|refused to (execute|apply|load)/i.test(text)) {
+      cspErrors.push(text);
+    }
+  });
+
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'রূপশ্রী সহায়ক' })).toBeVisible();
+
+  // `script.nonce` is the IDL attribute; browsers hide the raw `nonce` content attribute.
+  const inlineScripts = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('script'))
+      .filter((script) => !script.getAttribute('src'))
+      .map((script) => ({
+        nonce: script.nonce,
+        type: script.getAttribute('type'),
+      })),
+  );
+
+  expect(inlineScripts.length).toBeGreaterThan(0);
+  for (const script of inlineScripts) {
+    expect(script.nonce, `inline script without a nonce (type=${script.type})`).not.toBe('');
+  }
+
+  expect(cspErrors).toEqual([]);
 });
