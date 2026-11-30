@@ -1,0 +1,115 @@
+# Deploying রূপশ্রী সহায়ক
+
+The app is two processes and a Postgres database. Redis is optional. A model key is optional. With neither, the site still does the whole workflow and shows the hand-written Bangla copy.
+
+Do this on a private machine first if you can. The seed passwords are for a demo, and the data is fake. Change `JWT_SECRET` before anyone else can open it. Do not point this at real applicant data.
+
+## What you need accounts for
+
+- **Postgres.** Neon has a free database, and you can create the second login the app expects. Any Postgres 16 works.
+- **The API.** Render, Railway, or Fly. A small web service is enough. The container in the root `Dockerfile` is this service.
+- **The web app.** Vercel is the easy one. It builds the Next.js app.
+- **Optional Redis.** Upstash or the Redis that comes with Render. If you skip it, set nothing for `REDIS_URL`. Jobs then run inside the API process.
+- **Optional model.** Any OpenAI-compatible chat endpoint. Leave `LLM_API_KEY` empty to stay on the fallbacks.
+
+## 1. Database
+
+Create a database and a restricted login. The owner runs migrations. The API connects as `rupashree_app`, which cannot see another block's rows.
+
+On Neon, open the SQL editor as the owner and run:
+
+```sql
+CREATE ROLE rupashree_app LOGIN PASSWORD 'choose-a-password' NOSUPERUSER NOBYPASSRLS;
+```
+
+Use a real password, not the local demo one. Then set:
+
+```
+DATABASE_ADMIN_URL=postgres://OWNER:PASSWORD@HOST/DB?sslmode=require
+DATABASE_URL=postgres://rupashree_app:PASSWORD@HOST/DB?sslmode=require
+```
+
+`DATABASE_ADMIN_URL` is the owner. `DATABASE_URL` is `rupashree_app`. Row-level security does nothing if the API connects as the owner, because the owner bypasses it.
+
+From a checkout, with those two variables exported:
+
+```bash
+pnpm install
+pnpm db:migrate
+pnpm db:seed
+```
+
+Seed once. Running it again wipes the tables and puts the demo block back. After that, change is normal use of the app, not another seed.
+
+## 2. API
+
+Build and run `apps/api`. The root `Dockerfile` does this. Set:
+
+```
+DATABASE_URL=...            # rupashree_app
+DATABASE_ADMIN_URL=...      # owner
+JWT_SECRET=a-long-random-string
+WEB_ORIGIN=https://your-web-host.example
+AI_ENABLED=true
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_API_KEY=
+LLM_MODEL=gpt-4o-mini
+PORT=4000
+```
+
+`WEB_ORIGIN` is the web app's origin. Several origins can be comma-separated. The browser calls the API directly, so this has to match.
+
+Leave `LLM_API_KEY` empty until you want the model. `AI_ENABLED=false` forces the fallbacks even if a key is present.
+
+Health check: `GET /health` returns `{ "ok": true, "ai": "fallback"|"model", "jobs": "inline"|"redis" }`.
+
+On Render, use the root Dockerfile, or a native Node service with:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter @rupashree/shared build
+pnpm --filter @rupashree/api build
+node apps/api/dist/db/migrate.js
+node apps/api/dist/main.js
+```
+
+Run the seed command once, from a shell on the same service, not on every boot.
+
+## 3. Web
+
+The browser needs the API address at **build** time.
+
+```
+NEXT_PUBLIC_API_URL=https://your-api-host.example
+```
+
+On Vercel, set the project to this repo. Install command `pnpm install`, build command:
+
+```bash
+pnpm --filter @rupashree/shared build && pnpm --filter @rupashree/web build
+```
+
+Output is the Next.js default. If Vercel asks for the root, keep it at the repository root so the shared package is visible. Set `NEXT_PUBLIC_API_URL` in the Vercel project before the first build. Changing it later means building again.
+
+## 4. One box, with Docker
+
+From a machine with Docker:
+
+```bash
+cp .env.example .env
+# set JWT_SECRET, and NEXT_PUBLIC_API_URL to the public address of port 4000
+docker compose up -d --build
+docker compose run --rm api node apps/api/dist/db/seed.js
+```
+
+Postgres and Redis come up with the demo passwords from `.env.example`. The API listens on 4000 and the web app on 3000. The web image is built with `DOCKER_BUILD=1`, which is the only place the Next.js standalone output is turned on.
+
+`docker compose up` migrates. It does not seed. Seed is the second command, and it replaces whatever is in the database.
+
+## 5. After it is up
+
+Log in with the three seeded users (see the README). Click through one file as the receiving officer, then the enquiry officer, then the BDO.
+
+Then replace `[LIVE_URL]` in the README with the real address.
+
+Before this is used for anything other than the demo, change the seed passwords and `JWT_SECRET`, and do not load real Aadhaar, EPIC, or bank account numbers. The demo stores only the last four digits of an account, and those four digits are not sent to the model.

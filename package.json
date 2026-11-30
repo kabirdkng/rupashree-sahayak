@@ -1,0 +1,28 @@
+{
+  "name": "rupashree-sahayak",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @rupashree/shared build && pnpm --parallel --filter @rupashree/shared --filter @rupashree/api --filter @rupashree/web dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @rupashree/web test:e2e",
+    "db:migrate": "pnpm --filter @rupashree/api db:migrate",
+    "db:seed": "pnpm --filter @rupashree/api db:seed"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["@nestjs/core", "esbuild", "msgpackr-extract"]
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.16.0",
+    "eslint": "^9.16.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.2"
+  }
+}

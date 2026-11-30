@@ -1,0 +1,36 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ApplicationsController } from './applications/applications.controller';
+import { ApplicationsService } from './applications/applications.service';
+import { WorkflowService } from './applications/workflow.service';
+import { AuthController } from './auth/auth.controller';
+import { AuthGuard } from './auth/auth.guard';
+import { AuthService } from './auth/auth.service';
+import { DbService } from './db/db.service';
+import { HealthController } from './health.controller';
+import { ApiExceptionFilter } from './http-exception.filter';
+import { MetricsController } from './metrics/metrics.controller';
+import { MetricsService } from './metrics/metrics.service';
+import { SuggestionsController } from './suggestions/suggestions.controller';
+import { SuggestionsService } from './suggestions/suggestions.service';
+
+@Module({
+  controllers: [
+    AuthController,
+    ApplicationsController,
+    SuggestionsController,
+    MetricsController,
+    HealthController,
+  ],
+  providers: [
+    DbService,
+    AuthService,
+    ApplicationsService,
+    WorkflowService,
+    SuggestionsService,
+    MetricsService,
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
+  ],
+})
+export class AppModule {}

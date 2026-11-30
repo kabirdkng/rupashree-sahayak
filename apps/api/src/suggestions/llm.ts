@@ -1,0 +1,64 @@
+import { assertNoSecrets } from '@rupashree/shared';
+
+export function aiMode(): 'model' | 'fallback' {
+  if (process.env.AI_ENABLED === 'false') return 'fallback';
+  if (!process.env.LLM_API_KEY) return 'fallback';
+  return 'model';
+}
+
+export async function completeJson(system: string, user: string, secrets: string[]): Promise<unknown | null> {
+  if (aiMode() === 'fallback') return null;
+  assertNoSecrets(`${system}\n${user}`, secrets);
+  const base = (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const model = process.env.LLM_MODEL || 'gpt-4o-mini';
+  const key = process.env.LLM_API_KEY as string;
+  const withFormat = await callModel(base, key, model, system, user, true);
+  if (withFormat.ok) return withFormat.value;
+  if (withFormat.status !== 400) return null;
+  const plain = await callModel(base, key, model, system, user, false);
+  return plain.ok ? plain.value : null;
+}
+
+async function callModel(
+  base: string,
+  key: string,
+  model: string,
+  system: string,
+  user: string,
+  jsonMode: boolean,
+): Promise<{ ok: true; value: unknown } | { ok: false; status: number }> {
+  try {
+    const response = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(20_000),
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      }),
+    });
+    if (!response.ok) return { ok: false, status: response.status };
+    const body = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const text = body.choices?.[0]?.message?.content;
+    if (!text) return { ok: false, status: 502 };
+    return { ok: true, value: parseJson(text) };
+  } catch {
+    return { ok: false, status: 599 };
+  }
+}
+
+function parseJson(text: string): unknown {
+  const trimmed = text.trim().replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start < 0 || end < start) throw new Error('Model did not return JSON');
+  return JSON.parse(trimmed.slice(start, end + 1));
+}
