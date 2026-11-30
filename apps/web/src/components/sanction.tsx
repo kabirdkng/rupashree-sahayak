@@ -53,7 +53,7 @@ export function Sanction({
         body: {
           action,
           version: app.version,
-          note: note || reason || undefined,
+          note: action === 'REJECT' ? note || reason || undefined : note || undefined,
           letterTextBn: action === 'REJECT' ? text : undefined,
           suggestionId: action === 'REJECT' ? letterSuggestion?.id : summary?.id,
           suggestionOutcome: action === 'REJECT' ? outcome : undefined,

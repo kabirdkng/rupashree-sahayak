@@ -15,6 +15,16 @@ const apiDestination = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:400
   '',
 );
 
+// A Vercel build with a localhost destination looks healthy but cannot log in. Fail the
+// build instead of shipping a demo where every request goes to the reviewer's own machine.
+if (
+  process.env.VERCEL &&
+  isProduction &&
+  (!process.env.NEXT_PUBLIC_API_URL || /localhost|127\.0\.0\.1/.test(apiDestination))
+) {
+  throw new Error('NEXT_PUBLIC_API_URL must be the deployed HTTPS API origin on Vercel');
+}
+
 // CSP is set per request in `src/middleware.ts` so it can carry a nonce. Do not add a
 // CSP header here: two policies would intersect and block the nonced scripts.
 const securityHeaders = [

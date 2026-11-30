@@ -10,6 +10,7 @@ describe('production secrets', () => {
         NODE_ENV: 'production',
         JWT_SECRET: longSecret,
         APP_DB_PASSWORD: 'local-app-password',
+        WEB_ORIGIN: 'https://app.example',
       }),
     ).not.toThrow();
   });
@@ -36,9 +37,29 @@ describe('production secrets', () => {
         APP_DB_PASSWORD: 'x',
       }),
     ).toThrow(/sample/);
-    expect(() => assertRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: longSecret })).toThrow(
-      /APP_DB_PASSWORD/,
+    expect(() =>
+      assertRuntimeConfig({
+        NODE_ENV: 'production',
+        JWT_SECRET: longSecret,
+        WEB_ORIGIN: 'https://app.example',
+      }),
+    ).toThrow(/APP_DB_PASSWORD/);
+  });
+
+  it('requires an HTTPS WEB_ORIGIN in production', () => {
+    const base = {
+      NODE_ENV: 'production',
+      JWT_SECRET: longSecret,
+      APP_DB_PASSWORD: 'local-app-password',
+    };
+    expect(() => assertRuntimeConfig(base)).toThrow(/WEB_ORIGIN/);
+    expect(() => assertRuntimeConfig({ ...base, WEB_ORIGIN: 'http://localhost:3000' })).toThrow(
+      /HTTPS/,
     );
+    expect(() => assertRuntimeConfig({ ...base, WEB_ORIGIN: '*' })).toThrow(/HTTPS/);
+    expect(() =>
+      assertRuntimeConfig({ ...base, WEB_ORIGIN: 'https://app.example' }),
+    ).not.toThrow();
   });
 
   it('does not apply the production rules outside production', () => {

@@ -227,6 +227,17 @@ export function NewApplication({ session }: { session: Session }) {
           />
           <span>পশ্চিমবঙ্গে জন্ম</span>
         </label>
+        {!form.bornInWb && (
+          <label className="field">
+            <span>পশ্চিমবঙ্গে কত বছর ধরে থাকেন</span>
+            <input
+              className="full"
+              inputMode="numeric"
+              value={form.residentYears}
+              onChange={(event) => set('residentYears', event.target.value)}
+            />
+          </label>
+        )}
         <label className="check">
           <input
             type="checkbox"

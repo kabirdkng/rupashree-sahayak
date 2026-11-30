@@ -55,4 +55,11 @@ export function assertRuntimeConfig(env: NodeJS.ProcessEnv = process.env): void 
   if (!env.APP_DB_PASSWORD) {
     throw new Error('APP_DB_PASSWORD is required in production');
   }
+  const origins = parseOrigins(env.WEB_ORIGIN);
+  if (origins.length === 0) {
+    throw new Error('WEB_ORIGIN is required in production');
+  }
+  if (origins.some((origin) => origin === '*' || !origin.startsWith('https://'))) {
+    throw new Error('WEB_ORIGIN must be one or more HTTPS origins in production');
+  }
 }

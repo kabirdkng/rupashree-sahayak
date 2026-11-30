@@ -12,8 +12,9 @@ export async function askSuggestion(
   if (first.status === 'ready' && first.suggestion) return first.suggestion;
   const hash = first.inputHash;
   if (!hash) return null;
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 400));
+  // The API allows a 20s model call; poll past that with a small margin.
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
     const poll = await api<{ status: string; suggestion?: Suggestion }>(
       `/applications/${applicationId}/suggestions?kind=${body.kind}&inputHash=${hash}`,
     );

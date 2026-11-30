@@ -108,6 +108,20 @@ describe('return, sanction, and reject', () => {
     expect(history.body[1].payload.letterTextBn).toContain('আয়ের প্রমাণপত্র');
   });
 
+  it('returns a clean file for a reason the rules did not catch', async () => {
+    const created = await createApplication(receiver, {});
+    const returned = await request(app.getHttpServer())
+      .post(`/applications/${created.id}/decisions`)
+      .set('Authorization', `Bearer ${receiver}`)
+      .send({ action: 'RETURN', version: created.version, reasonIds: ['withdrawn'] });
+    expect(returned.status).toBe(200);
+    expect(returned.body.state).toBe('RETURNED_TO_APPLICANT');
+    const history = await request(app.getHttpServer())
+      .get(`/applications/${created.id}/events`)
+      .set('Authorization', `Bearer ${receiver}`);
+    expect(history.body[1].payload.letterTextBn).toContain('নিজে আবেদন ফেরত');
+  });
+
   it('refuses to accept a failed file unless the officer writes why', async () => {
     const created = await createApplication(receiver, { income: 200_000 });
     const blocked = await request(app.getHttpServer())
