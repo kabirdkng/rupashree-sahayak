@@ -16,17 +16,19 @@ data. This plan closes the remaining P0/P1 items in small PRs.
 
 Do not combine 1–3. Each changes a different trust boundary and needs its own rollback.
 
-## PR 6 — Login throttle (done) and model quota (open)
+## PR 6 — Login throttle (done) and model quota (done on `pr/ai-usage-quota`)
 
-**Priority:** P0 for login, P1 for model. **Status:** login throttle merged; model quota open.
+**Priority:** P0 for login, P1 for model. **Status:** login throttle merged; per-user model
+quota implemented on `pr/ai-usage-quota` (`apps/api/src/suggestions/quota.ts` and
+`SuggestionsService.enqueue`).
 
 **Scope**
 
 - `apps/api/src/auth/login-throttle.service.ts`: in-memory fixed-window or token bucket
   keyed by IP + username. Defaults: 5 failures / 15 minutes, 15-minute lockout.
 - `apps/api/src/auth/auth.controller.ts`: check before bcrypt; record failure/success.
-- `apps/api/src/suggestions/suggestion-quota.service.ts`: per-user daily count, default
-  50. Reject with 429 and Bangla copy.
+- `apps/api/src/suggestions/quota.ts`: per-user daily count, default 50, counted over the
+  Asia/Kolkata day. Reject with 429 and Bangla copy before inserting a new row.
 - `apps/api/src/main.ts`: set `trust proxy` correctly for the host.
 - Env: `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_MINUTES`, `LOGIN_LOCK_MINUTES`,
   `SUGGESTION_DAILY_LIMIT`.

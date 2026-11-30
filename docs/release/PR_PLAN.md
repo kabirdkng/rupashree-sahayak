@@ -30,6 +30,7 @@ reviewable, has a single concern, and names the test that proves it. P0/P1 label
 | **6** | `pr/csp-strict` | Nonce middleware, inline-style removal, enforced CSP | `apps/web/src/middleware.ts`, components, `globals.css`, tests | CSP report-only → enforce; Lighthouse | Pilot/100 | Deferred |
 | **7** | `pr/cookie-session` | `HttpOnly` session cookie, CSRF/origin check, same-origin `/api` proxy | API auth, web session/middleware, tests | Login/logout/expiry/CSRF/cookie proxy | Pilot | Merged |
 | **8** | `pr/login-throttle` | Login rate limit and lockout (in-memory) | `apps/api/src/auth/login-throttle.service.ts`, `auth.controller.ts`, `main.ts`, `app.module.ts`, `http-exception.filter.ts`, tests | 5 bad logins → 429; success resets; separate keys | Pilot | Merged |
+| **9** | `pr/ai-usage-quota` | Per-user daily suggestion quota; store usage, model, timings, requester | `apps/api/src/sql/003_ai_usage.sql`, `apps/api/src/suggestions/{llm,quota,suggestions.service}.ts`, `apps/api/src/http.ts`, `apps/api/test/{ai-quota.e2e,quota.test}.ts`, docs | Quota boundary and 429 Bangla; different user unaffected; model/usage/timings on the row; fallback still ready | Pilot | Open — on `pr/ai-usage-quota` |
 
 PR 6 (strict CSP) is deliberately not in the first release. It changes the rendering model
 and needs its own review window. Shipping it with the auth changes would make the rollback

@@ -52,7 +52,7 @@ release-candidate run. If `pnpm build` reports a missing `.next/types/.../page.t
 | Target | Verdict | Why |
 |---|---|---|
 | **Demo / take-home review** | **Go** | Workflow, role separation, append-only history, Bangla copy, and model-off fallback are coherent. Lint, typecheck, build, 133 unit/integration tests, and 8 Playwright tests pass. |
-| **Public pilot with fake data** | **Conditional** | Cookie session, login throttling, static headers, and RLS boot checks landed. Enforced CSP, model quota, live API hosting, and backup/monitoring remain open. |
+| **Public pilot with fake data** | **Conditional** | Cookie session, login throttling, per-user suggestion quota, static headers, and RLS boot checks landed. Enforced CSP, live API hosting, and backup/monitoring remain open. |
 | **Production with real applicant data** | **No-go** | The app is a demo. It needs a DPIA, retention policy, access review, incident process, backup/restore drill, and the remaining P0s before real data. |
 
 ### First release changes

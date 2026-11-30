@@ -26,9 +26,18 @@ Pipeline (`apps/api/src/suggestions/`):
    written inline and returned `ready` immediately.
 5. `completeJson` calls an OpenAI-compatible endpoint with `temperature: 0.2`, JSON mode,
    a 20 s timeout, and one plain-mode retry only if the provider rejects JSON mode with 400.
+   It returns `{ value, model, usage, mode, durationMs }`; the API key is never returned or
+   stored.
 6. Guards run before storage. Failure stores the authored fallback (a blank checklist for
    `ENQUIRY_STRUCTURE`) and records the reason.
-7. The suggestion is written as `AI_SUGGESTION` with `fromState === toState`. Only the
+7. Storage records `model`, `usage`, and `timings`
+   (`facts_ms`, `model_ms`, `guard_ms`, `total_ms`). A fallback row keeps `model` null.
+   `requested_by` records the signed-in person. The `AI_SUGGESTION` event carries `model`
+   and `mode`, never a prompt or an identifier.
+8. `enqueue` checks a per-user daily quota before inserting a new (non-deduplicated) row.
+   The count covers the Asia/Kolkata calendar day; `SUGGESTION_DAILY_LIMIT` defaults to 50.
+   Over the limit returns 429 with Bangla copy. A deduplicated replay costs nothing.
+9. The suggestion is written as `AI_SUGGESTION` with `fromState === toState`. Only the
    decision endpoints can move a file. `ACCEPTED / EDITED / IGNORED` is recorded separately.
 
 ## 2. Source articles and what we adopt
@@ -41,7 +50,7 @@ local file is authoritative; the published slug usually matches the filename at
 |---|---|---|
 | `agent-tool-contracts-that-survive-model-swaps.mdx` | JSON Schema contract in front of every call; strict validation for writes; ≥95% contract compliance before a model swap | **Adopted.** Outputs are schema-shaped and guarded; add a model-swap fixture set and require 95% first-pass guard compliance. |
 | `agent-handoffs-when-the-model-must-stop.mdx` | Stop after two failures on the same step; hash normalized parameters + error category; deterministic, not model-judged | **Adopted in spirit.** A guard/schema failure falls back immediately instead of retrying. Keep one model attempt per suggestion. |
-| `ai-token-budgets-per-workflow.mdx` | Budget per workflow, not per call; 50k cap, 80% warning; retry bucket 15% | **Gap.** Add usage capture and a per-suggestion ceiling before pilot. JSON→plain mode can double calls today. |
+| `ai-token-budgets-per-workflow.mdx` | Budget per workflow, not per call; 50k cap, 80% warning; retry bucket 15% | **Partly adopted.** Usage is stored per suggestion; the per-kind ceiling needs pilot p95. JSON→plain mode is still one attempt and its `mode` is recorded. |
 | `request-budgets-for-synchronous-agent-calls.mdx` | Do not put an agent on the click path; 800 ms p95 / 1.5 s p99; one tool, no retries; fallback >20% means remove the model | **Mostly aligned.** The model is off the click path (queued or fire-and-forget) and the fallback is immediate. Measure fallback rate and time-to-fallback. |
 | `eval-sets-that-survive-model-changes.mdx` | Behaviour assertions, not exact strings; pinned judge; 90% threshold; add incident cases | **Gap.** Guard unit tests are strong, but there is no fixed input set that checks model behaviour across prompt/model changes. |
 | `production-agent-eval-gates-that-catch-drift.mdx` | Fixed 200-case set, 4% fail blocks promotion; failed cases stay in the set | **Adapted gap.** Build a small (20–50 case) fixed set for the four kinds; block prompt/model changes below 90% behaviour pass. |
@@ -50,11 +59,11 @@ local file is authoritative; the published slug usually matches the filename at
 | `ai-ops-implementation-challenges.mdx` | Continuous evaluation, ownership across data/monitoring/fallback | **Gap.** Assign owners: Bangla copy (domain), guards/fallback (API), model/key/cost (ops). |
 | `context-engineering-system-design-not-prompting.mdx` | Version and own procedural context; environment parity; explicit compression | **Partly.** Prompt/rules versions exist and are stored. System prompts live inline with no change note or named owner. |
 | `migrating-off-a-shared-llm-vendor-key.mdx` | One key/project per surface; `workflow` attribute; fail boot on duplicate credentials | **Not needed yet** (one surface). Add `workflow` to usage logs now so spend can be split later. |
-| `llm-token-spend-chargeback.mdx`, `finops-for-ai-token-spend-playbook.mdx` | Charge the workflow, not the model; caps before reports; right-size models | **Gap.** Cost is currently invisible: the response `usage` field is discarded. |
+| `llm-token-spend-chargeback.mdx`, `finops-for-ai-token-spend-playbook.mdx` | Charge the workflow, not the model; caps before reports; right-size models | **Partly adopted.** `ai_suggestions.usage` records tokens per suggestion; chargeback reports are not built. |
 | `fix-retrieval-before-you-quantize-the-model.mdx` | Trace retrieval / model / post-process separately; fix the long span first | **Adapted gap.** Trace `facts_ms`, `model_ms`, `guard_ms`. Do not change `LLM_MODEL` for speed until the facts query is measured. |
 | `production-rag-systems-that-stay-useful.mdx` | Trust comes from honest behaviour; citations; phase rollout | **Adopted.** `NOT_SURE` and the authored fallback are the honesty path. The enquiry quote is the citation. |
 | `ai-model-interpretability-challenges.mdx` | Prefer explainable rules for high-stakes decisions; explanations need owners | **Adopted.** Flags and eligibility are rule output; the model only writes sentences. Never let the model invent a flag. |
-| `pragmatic-ai-model-deployment-strategies.mdx` | Version and roll back models; monitor drift; document ownership | **Gap.** The model name is not stored on a suggestion, so a bad model cannot be traced from a row. |
+| `pragmatic-ai-model-deployment-strategies.mdx` | Version and roll back models; monitor drift; document ownership | **Adopted.** The provider model and call mode are stored with each suggestion, so a bad model is traceable from the row. |
 | `ml-iot-blockchain-prediction-models-in-production.mdx`, `designing-scalable-ai-pipelines-for-legacy-systems.mdx`, `production-rag-systems-that-stay-useful.mdx` (retrieval internals) | Sensor/IoT and RAG retrieval architecture | **Not applicable.** No sensors, embeddings, or retrieval index in this app. |
 
 ## 3. Rules for this repo
@@ -115,18 +124,22 @@ Redis down, guard failure, or provider error all produce usable Bangla and a rec
 
 ## 4. Gaps in the current implementation
 
+Status after PR B (`pr/ai-usage-quota`): AI-G1, AI-G3, AI-G4, and the per-user half of
+AI-G6 are closed. The fixed eval set (AI-G2), queue retry classification (AI-G10), and the
+prompt changelog (AI-G7) remain open before a prompt or model swap.
+
 Ordered by what matters before a pilot. IDs are suggestions for the release gate.
 
 | ID | Gap | Evidence | Source article | Fix |
 |---|---|---|---|---|
-| AI-G1 | No token usage or cost recorded | `llm.ts` reads only `choices[0].message.content` | token budgets, FinOps | Read `usage`, store per suggestion, set a ceiling |
+| AI-G1 | No token usage or cost recorded | **Closed.** `llm.ts` returns the provider `usage`; `ai_suggestions.usage` stores it | token budgets, FinOps | Remaining: derive a per-kind token ceiling from pilot p95 and enforce it |
 | AI-G2 | No fixed behaviour eval set | `guards.test.ts` tests guards, not model outputs | eval sets, eval gates | Add `tests/ai/` fixtures + a runner on prompt/model change |
-| AI-G3 | Model name not stored | `ai_suggestions` has prompt/rules versions, no model | pragmatic deployment | Add `model` column (nullable for fallback) |
-| AI-G4 | No span timing | only `console.warn` on failure | retrieval-before-quantize | Emit `facts_ms`, `model_ms`, `guard_ms` |
+| AI-G3 | Model name not stored | **Closed.** `ai_suggestions.model` stores the provider-reported model; null on fallback | pragmatic deployment | — |
+| AI-G4 | No span timing | **Closed.** `ai_suggestions.timings` stores `facts_ms`, `model_ms`, `guard_ms`, `total_ms` | retrieval-before-quantize | Use the spans to pick the budget; alert on drift |
 | AI-G5 | Guard-failure rate not monitored | `guard_result` is stored but not aggregated | AI ops, real-world failures | Add to metrics; alert on drift |
-| AI-G6 | No per-user/block quota | any signed-in user can POST suggestions | request budgets, release gate R-08 | Add throttling before pilot |
+| AI-G6 | No per-user/block quota | **Closed for per-user.** `enqueue` counts the user's suggestions for the Asia/Kolkata day; 429 with Bangla copy; `SUGGESTION_DAILY_LIMIT` default 50 | request budgets, release gate R-08 | Per-block cap remains optional |
 | AI-G7 | Prompt copy has no owner/change note | inline strings in `prompts.ts`; one version constant | context engineering | Add a short changelog beside the constants |
-| AI-G8 | JSON→plain mode can double calls | `completeJson` retries on 400 | token budgets | Count it as the single attempt; log mode |
+| AI-G8 | JSON→plain mode can double calls | **Partly closed.** The 400 retry is still the single attempt; `mode` is now stored so json/plain usage is visible | token budgets | Keep the retry bounded; watch plain-mode share in `usage` |
 | AI-G9 | Personalized suggestion responses lack `no-store` | controllers return plain objects | release gate R-07 | Header interceptor |
 | AI-G10 | Queue retries can re-run the model | `attempts: 3` in `suggestions.service.ts`; a DB failure after the call retries the whole job | agent handoffs (two-failure stop) | Cap at 2 attempts and classify the failure before retrying |
 
