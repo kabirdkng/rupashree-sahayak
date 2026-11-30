@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { z } from 'zod';
 import type { SessionUser } from '../db/db.service';
 import { badRequest } from '../http';
@@ -18,8 +29,19 @@ export class ApplicationsController {
   }
 
   @Get('applications')
-  list(@Req() req: { user: SessionUser }, @Query('filter') filter?: string, @Query('gpId') gpId?: string) {
-    return this.applications.list(req.user, { filter, gpId });
+  list(
+    @Req() req: { user: SessionUser },
+    @Query('filter') filter?: string,
+    @Query('gpId') gpId?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.applications.list(req.user, {
+      filter,
+      gpId,
+      limit: parseLimit(limit),
+      offset: parseOffset(offset),
+    });
   }
 
   @Get('applications/:id')
@@ -68,6 +90,20 @@ export class ApplicationsController {
 }
 
 const idSchema = z.string().uuid();
+
+function parseLimit(value: string | undefined): number | undefined {
+  if (value === undefined || value === '') return undefined;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1) badRequest('সীমাটা ঠিক নয়।');
+  return Math.min(parsed, 500);
+}
+
+function parseOffset(value: string | undefined): number | undefined {
+  if (value === undefined || value === '') return undefined;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) badRequest('শুরুর জায়গাটা ঠিক নয়।');
+  return parsed;
+}
 
 function parseId(id: string) {
   if (!idSchema.safeParse(id).success) badRequest('আবেদনের নম্বর ঠিক নয়।');

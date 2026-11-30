@@ -27,7 +27,11 @@ export const createApplicationSchema = z.object({
   marriageDate: dateField,
   receivedOn: dateField,
   villageBn: z.string().trim().min(1).max(80),
-  bankLast4: z.string().regex(/^\d{4}$/).nullable().optional(),
+  bankLast4: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullable()
+    .optional(),
   ifsc: z.string().trim().max(11).nullable().optional(),
   bankInOwnName: z.boolean(),
   bornInWb: z.boolean(),
@@ -62,7 +66,10 @@ const LIST_SQL = `
 export class ApplicationsService {
   constructor(@Inject(DbService) private readonly db: DbService) {}
 
-  async list(user: SessionUser, query: { filter?: string; gpId?: string }) {
+  async list(
+    user: SessionUser,
+    query: { filter?: string; gpId?: string; limit?: number; offset?: number },
+  ) {
     const today = todayISO();
     const rows = await this.db.asUser(user, async (client) => {
       const result = await client.query(LIST_SQL);
@@ -74,11 +81,15 @@ export class ApplicationsService {
       const item = presentListItem(row, today);
       if (filter === 'all') return true;
       if (filter === 'overdue') return item.daysLeft < 0 && isOpenState(row.state);
-      if (filter === 'returned') return row.state === 'RETURNED_TO_APPLICANT' || (row.state === 'ENQUIRY' && row.was_returned_to_enquiry);
+      if (filter === 'returned')
+        return (
+          row.state === 'RETURNED_TO_APPLICANT' ||
+          (row.state === 'ENQUIRY' && row.was_returned_to_enquiry)
+        );
       if (filter === 'mine') return isMine(user.role, row.state);
       return isOpenState(row.state);
     });
-    return filtered
+    const sorted = filtered
       .map((row) => presentListItem(row, today))
       .sort((a, b) => {
         const aOpen = isOpenState(a.state as AppState) ? 0 : 1;
@@ -87,6 +98,10 @@ export class ApplicationsService {
         if (a.daysLeft !== b.daysLeft) return a.daysLeft - b.daysLeft;
         return a.applicationNo.localeCompare(b.applicationNo);
       });
+    const offset = query.offset ?? 0;
+    return query.limit === undefined
+      ? sorted.slice(offset)
+      : sorted.slice(offset, offset + query.limit);
   }
 
   async get(user: SessionUser, id: string) {
@@ -129,7 +144,8 @@ export class ApplicationsService {
   }
 
   async create(user: SessionUser, body: z.infer<typeof createApplicationSchema>) {
-    if (user.role !== 'RECEIVER' && user.role !== 'ADMIN') forbidden('নতুন আবেদন শুধু গ্রহণকারী কর্মী নথিভুক্ত করেন।');
+    if (user.role !== 'RECEIVER' && user.role !== 'ADMIN')
+      forbidden('নতুন আবেদন শুধু গ্রহণকারী কর্মী নথিভুক্ত করেন।');
     const documents: Record<string, boolean> = {};
     for (const item of DOCUMENT_ITEMS) documents[item.id] = body.documents?.[item.id] === true;
     return this.db.asUser(user, async (client) => {
@@ -140,7 +156,9 @@ export class ApplicationsService {
       // transaction cannot see its own unique-violation, so the lock is the serial.
       // The serial is numeric, so it grows past 999 (1000, 1001, ...) without a
       // text sort putting "999" above "1000" and reusing a number.
-      await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`${user.blockId}:${fy}`]);
+      await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+        `${user.blockId}:${fy}`,
+      ]);
       const last = await client.query(
         `SELECT COALESCE(MAX(substring(application_no from '^[0-9]+')::int), 0) AS max_serial
          FROM applications WHERE block_id = $1 AND application_no LIKE $2`,
@@ -158,11 +176,26 @@ export class ApplicationsService {
           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,'RECEIVED'
         ) RETURNING id`,
         [
-          user.blockId, body.gpId, applicationNo, body.applicantName, body.applicantDob, body.groomName, body.groomDob,
-          body.familyIncome, body.marriageDate, body.receivedOn, body.villageBn,
-          body.bankLast4 ?? null, body.ifsc ? body.ifsc.toUpperCase() : null, body.bankInOwnName,
-          body.bornInWb, body.residentYears ?? null, body.parentsPermanentResident,
-          body.unmarriedDeclared, body.firstMarriageDeclared, JSON.stringify(documents),
+          user.blockId,
+          body.gpId,
+          applicationNo,
+          body.applicantName,
+          body.applicantDob,
+          body.groomName,
+          body.groomDob,
+          body.familyIncome,
+          body.marriageDate,
+          body.receivedOn,
+          body.villageBn,
+          body.bankLast4 ?? null,
+          body.ifsc ? body.ifsc.toUpperCase() : null,
+          body.bankInOwnName,
+          body.bornInWb,
+          body.residentYears ?? null,
+          body.parentsPermanentResident,
+          body.unmarriedDeclared,
+          body.firstMarriageDeclared,
+          JSON.stringify(documents),
         ],
       );
       const id = inserted.rows[0].id as string;
@@ -198,8 +231,13 @@ export class ApplicationsService {
 
   async meta(user: SessionUser) {
     return this.db.asUser(user, async (client) => {
-      const block = await client.query(`SELECT name_bn, name_en, district_bn, district_en FROM blocks WHERE id = $1`, [user.blockId]);
-      const gps = await client.query(`SELECT id, name_bn, name_en FROM gram_panchayats ORDER BY name_bn`);
+      const block = await client.query(
+        `SELECT name_bn, name_en, district_bn, district_en FROM blocks WHERE id = $1`,
+        [user.blockId],
+      );
+      const gps = await client.query(
+        `SELECT id, name_bn, name_en FROM gram_panchayats ORDER BY name_bn`,
+      );
       const officers = await client.query(
         `SELECT id, name_bn, username, role FROM users WHERE role = 'ENQUIRY_OFFICER' ORDER BY name_bn`,
       );
@@ -211,7 +249,12 @@ export class ApplicationsService {
           districtEn: block.rows[0].district_en,
         },
         gps: gps.rows.map((row) => ({ id: row.id, nameBn: row.name_bn, nameEn: row.name_en })),
-        officers: officers.rows.map((row) => ({ id: row.id, nameBn: row.name_bn, username: row.username, role: row.role })),
+        officers: officers.rows.map((row) => ({
+          id: row.id,
+          nameBn: row.name_bn,
+          username: row.username,
+          role: row.role,
+        })),
         me: user,
       };
     });
@@ -248,6 +291,7 @@ export class ApplicationsService {
 function isMine(role: SessionUser['role'], state: AppState): boolean {
   if (role === 'RECEIVER') return state === 'RECEIVED' || state === 'ACCEPTED';
   if (role === 'ENQUIRY_OFFICER') return state === 'ENQUIRY';
-  if (role === 'SANCTIONING_OFFICER') return state === 'AWAITING_SANCTION' || state === 'SANCTIONED';
+  if (role === 'SANCTIONING_OFFICER')
+    return state === 'AWAITING_SANCTION' || state === 'SANCTIONED';
   return isOpenState(state);
 }
