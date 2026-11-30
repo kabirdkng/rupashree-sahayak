@@ -2,7 +2,8 @@
 
 The rules in [`AGENTS.md`](../AGENTS.md) are adapted from the chainweb-solutions web
 practice and its published posts. This file records which post produced which rule, so a
-future reviewer can check the reasoning instead of guessing.
+future reviewer can check the reasoning instead of guessing. LLM-specific mapping is in
+[`AI_LLM_FEATURES.md`](AI_LLM_FEATURES.md).
 
 | Source post (chainweb-solutions `content/blog`) | Rule taken into this repo |
 |---|---|

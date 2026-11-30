@@ -25,6 +25,8 @@ files and the code they touch.
 - Model off/error/timeout/guard failure falls back without blocking the workflow.
 - Prompt/rule versions are bumped when content changes; stored suggestions re-check the hash.
 - No secrets, full account numbers, Aadhaar, EPIC, or phone numbers in prompts or logs.
+- No generic retries around `completeJson`; one model attempt per suggestion.
+- The full checklist and known gaps are in `docs/AI_LLM_FEATURES.md`.
 
 **Web engineering**
 - Server Components by default; client leaves are small and justified.

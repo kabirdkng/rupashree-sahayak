@@ -56,13 +56,15 @@ pnpm test:e2e
 
 ## Preview vs production
 
-- **Preview:** every branch/PR gets a preview build. This is the CI signal.
-- **Production:** disabled in `apps/web/vercel.json` with
-  `"git": { "deploymentEnabled": { "main": false } }`.
-
-Production is disabled until a real API origin is deployed and
-`NEXT_PUBLIC_API_URL` is set in the Vercel project. Deploying the web app alone would
-produce a login page whose API calls fail.
+- **Preview:** every branch/PR gets a preview build. This is the CI signal. A preview build
+  was verified on `ci/vercel-preview`: lint, typecheck, 102 shared tests, 7 web tests, and
+  the Next production build all ran inside Vercel and the deployment reached `Ready`.
+- **Production:** Vercel always creates one initial production deployment for a new project.
+  That deployment exists, is SSO-protected, and uses the preview/default API URL; it is not
+  a public demo. After that first deployment, `git.deploymentEnabled.main: false` in
+  `apps/web/vercel.json` prevents future `main` pushes from replacing it.
+- **Enabling production later:** deploy a real API, set `NEXT_PUBLIC_API_URL` for the
+  production environment, change `main` to `true`, and redeploy.
 
 `NEXT_PUBLIC_API_URL` is set for the **preview** environment to
 `http://localhost:4000` so the build is deterministic; it is not a working public API.

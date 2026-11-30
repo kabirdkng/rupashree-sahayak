@@ -96,6 +96,10 @@ Derived from the chainweb-solutions web-engineering practice and its published p
 
 ## AI integration rules
 
+The call-site inventory, article mapping, gaps, and ownership are in
+[`docs/AI_LLM_FEATURES.md`](docs/AI_LLM_FEATURES.md). Read it before changing a prompt,
+guard, model setting, or suggestion endpoint.
+
 - Prompt and rule versions are stored with each suggestion; changing either invalidates
   old suggestions on read.
 - Every call returns JSON validated by zod. A parse failure is a discard, not a retry loop.
@@ -106,6 +110,10 @@ Derived from the chainweb-solutions web-engineering practice and its published p
 - Model off, error, timeout, or guard failure must fall back without blocking the workflow.
 - Add per-user/per-block budget or throttling before exposing suggestions to a pilot.
 - Model output is a draft in the timeline. Never write it directly to a decision field.
+- One model attempt per suggestion. A JSON/guard failure falls back; it does not retry.
+  Do not add generic retries around `completeJson`.
+- Before a pilot: record token usage and the model name, trace facts/model/guard spans,
+  and set a per-kind budget. The gaps are listed in `docs/AI_LLM_FEATURES.md`.
 
 ## Data and migrations
 

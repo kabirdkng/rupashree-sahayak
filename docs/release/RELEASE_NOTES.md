@@ -56,9 +56,10 @@ CI moved to Vercel:
 
 - Project `rupashree-sahayak`, Root Directory `apps/web`, Node 22, region `bom1`.
 - `pnpm vercel-build` runs lint, typecheck, shared/web unit tests, and the production build.
-- Preview deployments are the PR check.
-- Production deployments are disabled until the API is hosted and
-  `NEXT_PUBLIC_API_URL` is a real HTTPS origin.
+- Preview deployments are the PR check; a preview build reached `Ready` with 102 shared +
+  7 web tests and the Next build.
+- Vercel creates one SSO-protected initial production deployment; future `main` pushes are
+  disabled until the API is hosted and `NEXT_PUBLIC_API_URL` is a real HTTPS origin.
 - API tests and Playwright still run locally against a disposable database.
 
 See `docs/release/VERCEL_CI.md`.
