@@ -151,7 +151,7 @@ The numbers come from the event log, so the tool measures itself from the first 
 - How many files sit at each step, and how old the oldest is.
 - Return reasons at scrutiny.
 - How often the BDO sends a file back to enquiry.
-- For the drafts: how many the model produced, how many fell back to the hand-written copy, and how many the worker kept, edited, or ignored. A high edit rate on one kind of draft means that prompt is wrong.
+- For the drafts that carry an outcome (return slip, enquiry checklist, rejection letter): how many the model produced, how many fell back to the hand-written copy, and how many the worker kept, edited, or ignored. A high edit rate on one kind of draft means that prompt is wrong.
 
 **Not on the page yet, and I would want it:** rejections later reversed on a grievance. That number must not go up. There is no grievance flow in this version, so I cannot count it.
 

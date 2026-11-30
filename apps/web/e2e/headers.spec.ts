@@ -42,6 +42,12 @@ test('security headers are set on every route and CSP is enforced', async ({ req
   }
 });
 
+test('the web origin proxies /api to the API', async ({ request }) => {
+  const response = await request.get('/api/health');
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ ok: true });
+});
+
 test('the CSP report endpoint accepts a report and returns 204', async ({ request }) => {
   const response = await request.post('/csp-report', {
     data: {
