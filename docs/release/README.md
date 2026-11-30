@@ -23,7 +23,7 @@ when a decision needs evidence, not just a rule.
 
 ## Readiness snapshot
 
-First release merged to `main`: `9daf0a1` plus the same-origin `/api` proxy commit (2026-11-30). The merged release contains the
+First release merged to `main`: `b499b64` (2026-11-30). The merged release contains the
 local harness, release pack, build fix, date/receipt correctness, API hardening, security
 headers, and expanded Playwright coverage.
 

@@ -1,6 +1,6 @@
 # Release notes — first release to `main`
 
-**Commit:** `9daf0a1` plus the same-origin `/api` proxy commit
+**Commit:** `b499b64`
 **Date:** 2026-11-30
 **Release class:** demo / pilot-with-fake-data. **Not** production with real applicant data.
 

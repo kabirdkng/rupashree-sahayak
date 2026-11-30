@@ -38,7 +38,7 @@ ambiguous.
 `docs/release/REMAINING_PLAN.md` numbers the login-throttle work as PR 6; in this table it
 is PR 8 because CSP and the cookie session take the earlier slots.
 
-## Verification of the first release (commit `9daf0a1`)
+## Verification of the first release (commit `b499b64`)
 
 | Check | Result |
 |---|---|
