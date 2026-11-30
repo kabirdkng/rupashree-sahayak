@@ -106,7 +106,7 @@ to read, not just the behaviour to hope for.
 | S-02 | JWT signature and required claims are checked. | `auth.service.ts:40-55` | Missing `id`/`role`/`blockId` throws. |
 | S-03 | JWT lifetime is deliberate. | `auth.service.ts:36` | 12h; documented; refresh/revocation is a known gap. |
 | S-04 | Login failures are generic. | `auth.service.ts:21-25` | Same Bangla message for unknown user and wrong password. |
-| S-05 | Login is rate-limited. | `auth.controller.ts` | **Currently no** (R-03). Add throttle before pilot. |
+| S-05 | Login is rate-limited. | `auth.controller.ts`, `login-throttle.service.ts` | **Fixed:** fixed window keyed by normalized username + client IP; 5 failures per 15 minutes lock for 15 minutes (429, Bangla copy, `Retry-After`). In-memory, so limits are per API instance; move counters to Redis/Postgres for multi-instance. |
 | S-06 | Token is not in `localStorage`. | `session.ts` | **Currently is** (R-02). Move to `HttpOnly; Secure; SameSite` cookie before pilot. |
 | S-07 | RLS is enforced for every request. | `db.service.ts:32-49`, `001_init.sql:157-220` | `set_config` per transaction; app role is not owner/superuser. |
 | S-08 | RLS cannot silently be off. | `db.service.ts`, `runtime-config.ts` | **Fixed:** boot assertion rejects same role, superuser, or `BYPASSRLS`; test passes. |
@@ -475,7 +475,7 @@ must be re-reviewed for a pilot.
 
 - Public seeded passwords in the README.
 - 12-hour JWT in `localStorage`.
-- No rate limiting, lockout, or MFA.
+- No MFA; login throttling is in-memory and per API instance.
 - CSP is report-only; enforcement and strict nonce styles/scripts are still open.
 - No pagination or load test.
 - No backup/restore drill documented.

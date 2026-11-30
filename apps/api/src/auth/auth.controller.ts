@@ -1,8 +1,18 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Post,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { z } from 'zod';
 import type { SessionUser } from '../db/db.service';
 import { badRequest } from '../http';
 import { AuthService } from './auth.service';
+import { LoginThrottleService } from './login-throttle.service';
 import { Public } from './public';
 
 const loginSchema = z.object({
@@ -10,17 +20,45 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+type LoginRequest = {
+  ip?: string;
+  socket?: { remoteAddress?: string };
+};
+
+/** Same client, whichever transport wrote the address. */
+function clientIp(request: LoginRequest): string {
+  const raw = request.ip || request.socket?.remoteAddress || 'unknown';
+  return raw.startsWith('::ffff:') ? raw.slice('::ffff:'.length) : raw;
+}
+
+/** The key never leaves the process and does not reveal whether the user exists. */
+function throttleKey(request: LoginRequest, username: string): string {
+  return `${username.trim().toLowerCase()}\u0000${clientIp(request)}`;
+}
+
 @Controller('auth')
 export class AuthController {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(LoginThrottleService) private readonly throttle: LoginThrottleService,
+  ) {}
 
   @Public()
   @Post('login')
   @HttpCode(200)
-  login(@Body() body: unknown) {
+  async login(@Body() body: unknown, @Req() request: LoginRequest) {
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) badRequest('নাম আর পাসওয়ার্ড দিন।');
-    return this.auth.login(parsed.data.username, parsed.data.password);
+    const key = throttleKey(request, parsed.data.username);
+    this.throttle.assertAllowed(key);
+    try {
+      const result = await this.auth.login(parsed.data.username, parsed.data.password);
+      this.throttle.recordSuccess(key);
+      return result;
+    } catch (error) {
+      if (error instanceof UnauthorizedException) this.throttle.recordFailure(key);
+      throw error;
+    }
   }
 
   @Get('me')

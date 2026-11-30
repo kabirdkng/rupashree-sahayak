@@ -10,6 +10,9 @@ loadEnv();
 async function bootstrap() {
   assertRuntimeConfig();
   const app = await NestFactory.create(AppModule);
+  // The API runs behind one hosting proxy (Render/Railway/Fly/Vercel). Trust exactly one
+  // hop so req.ip is the client, not the proxy address.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
   await app.get(DbService).assertRlsBoundary();
   app.enableCors({
     origin: parseOrigins(process.env.WEB_ORIGIN || 'http://localhost:3000'),

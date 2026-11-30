@@ -1,6 +1,8 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+import { LoginThrottledException } from './auth/login-throttle.service';
 
 type JsonResponse = {
+  setHeader: (name: string, value: string) => void;
   status: (code: number) => { json: (body: unknown) => void };
 };
 
@@ -8,13 +10,22 @@ type JsonResponse = {
 export class ApiExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<JsonResponse>();
+    if (exception instanceof LoginThrottledException) {
+      response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+    }
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
-      const record = typeof body === 'object' && body ? (body as { message?: unknown; messageBn?: unknown }) : {};
+      const record =
+        typeof body === 'object' && body
+          ? (body as { message?: unknown; messageBn?: unknown })
+          : {};
       const raw = record.message ?? exception.message;
       const message = Array.isArray(raw) ? raw.join(', ') : String(raw);
-      response.status(status).json({ message, messageBn: record.messageBn ? String(record.messageBn) : banglaFor(status) });
+      response.status(status).json({
+        message,
+        messageBn: record.messageBn ? String(record.messageBn) : banglaFor(status),
+      });
       return;
     }
     console.error(exception);
