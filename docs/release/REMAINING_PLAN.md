@@ -16,7 +16,7 @@ data. This plan closes the remaining P0/P1 items in small PRs.
 
 Do not combine 1–3. Each changes a different trust boundary and needs its own rollback.
 
-## PR 6 — Login throttle (done) and model quota (done on `pr/ai-usage-quota`)
+## PR 6 — Login throttle and model quota (done)
 
 **Priority:** P0 for login, P1 for model. **Status:** login throttle merged; per-user model
 quota implemented on `pr/ai-usage-quota` (`apps/api/src/suggestions/quota.ts` and
@@ -59,7 +59,7 @@ Redis/Postgres. Document this in the PR.
 
 **Rollback:** keep the bearer path; revert the web client first, then the API.
 
-## PR 8 — Strict CSP (implemented on `pr/strict-csp`, in review)
+## PR 8 — Strict CSP (done)
 
 **Priority:** P0. **Status:** enforced with a per-request nonce on `pr/strict-csp`. The
 released demo on `main` keeps the report-only header until this merges.
@@ -79,9 +79,9 @@ released demo on `main` keeps the report-only header until this merges.
 **Rollback:** send the same policy as `Content-Security-Policy-Report-Only` and drop the
 enforcing header from `middleware.ts`.
 
-## PR 9 — Ops readiness
+## PR 9 — Ops readiness (done)
 
-**Priority:** P1.
+**Priority:** P1. **Status:** merged; host-side backup drill and alerts remain.
 
 **Scope**
 
@@ -94,9 +94,9 @@ enforcing header from `middleware.ts`.
 
 **Rollback:** health/readiness probes are additive.
 
-## PR 10 — Pagination and load test
+## PR 10 — Pagination and load test (API done)
 
-**Priority:** P2.
+**Priority:** P2. **Status:** `limit`/`offset` merged; UI load-more and the 5,000-row load test remain.
 
 **Scope**
 
@@ -105,9 +105,9 @@ enforcing header from `middleware.ts`.
 - Load test with 5,000 applications in one block.
 - UI "load more" or page links; no infinite scroll on the critical path.
 
-## PR 11 — Live deployment
+## PR 11 — Live deployment (external)
 
-**Priority:** P1.
+**Priority:** P1. **Status:** open; see `PILOT_DEPLOY.md`.
 
 **Scope**
 
