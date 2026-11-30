@@ -140,7 +140,9 @@ sudoedit /opt/rupashree/webhook.env
 ```
 
 Set `WEBHOOK_SECRET` to that value and give GitHub the same string in section 7.
-`WEBHOOK_PORT` defaults to `4002`; change the Caddy snippet too if you move it.
+`WEBHOOK_PORT` defaults to `4002`; `WEBHOOK_HOST` defaults to `127.0.0.1`, but the
+Caddy bridge route needs `0.0.0.0` plus the UFW rule above. Change the Caddy snippet too
+if you move the port.
 
 Never commit either file, and never paste them into a ticket or chat. `docker compose config`
 prints the merged API values, so avoid it on the droplet (or redirect to a file you delete).
@@ -172,14 +174,15 @@ Two different upstreams, for two different reasons:
 - `/rupashree-api/*` → `rupashree-api:4000`, resolved on the shared `kompact_default`
   network. Caddy is already on it, and the API joins it via `networks: [kompact]`, so no
   host port, `host.docker.internal`, or `extra_hosts` is involved.
-- `/rupashree-hook` → `host.docker.internal:4002`. The webhook runs on the host under
-  systemd, so this route does need `host.docker.internal`. If the Kompact compose file does
-  not already set it, add to the Caddy service and recreate that container:
+- `/rupashree-hook` → `172.18.0.1:4002`, the `kompact_default` bridge gateway. The webhook
+  runs on the host under systemd, binds `WEBHOOK_HOST=0.0.0.0`, and UFW allows port 4002
+  only from `172.18.0.0/16`:
 
-```yaml
-    extra_hosts:
-      - 'host.docker.internal:host-gateway'
+```bash
+sudo ufw allow from 172.18.0.0/16 to any port 4002 proto tcp
 ```
+
+No `extra_hosts` entry is needed.
 
 Back up, edit, validate, reload — do not restart the whole stack unless reload fails:
 
@@ -253,7 +256,8 @@ curl -i http://127.0.0.1:4002/health      # 204
 journalctl -u rupashree-webhook -n 50 --no-pager
 ```
 
-`rupashree-webhook.service` runs `webhook.mjs` on `127.0.0.1:4002`. It reads only
+`rupashree-webhook.service` runs `webhook.mjs` on `0.0.0.0:4002` (UFW restricts it to the
+Kompact network). It reads only
 `/opt/rupashree/webhook.env`, so it has no database or JWT values. On a main push it
 responds 202 and spawns `/opt/rupashree/deploy.sh` detached, writing output to
 `/opt/rupashree/deploy.log`.

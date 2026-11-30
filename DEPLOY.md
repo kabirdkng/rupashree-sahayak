@@ -23,6 +23,21 @@ curl -fsS https://kompact.app/rupashree-api/health
 curl -fsS https://kompact.app/rupashree-api/ready
 ```
 
+### Each push to `main`
+
+- **Frontend:** Vercel builds and promotes a production deployment from `main`.
+- **Backend:** GitHub sends the push webhook to `https://kompact.app/rupashree-hook`.
+  The webhook verifies the HMAC, runs `/opt/rupashree/deploy.sh` on the droplet, fetches
+  `origin/main`, rebuilds the API image, runs migrations, restarts the container, and
+  waits for `/ready`.
+- **Logs:** `journalctl -u rupashree-webhook` for deliveries and
+  `/opt/rupashree/deploy.log` for the deploy. The bundle is in `deploy/droplet/`.
+
+Redis is currently **not** configured: `REDIS_URL` is empty and AI jobs run inline. The
+app works without it. Upstash for Redis is available through the Vercel Marketplace, but
+the free installation requires a one-time browser acceptance of the Upstash terms; after
+that, add `REDIS_URL` to `/opt/rupashree/.env` and redeploy.
+
 ## What you need accounts for
 
 - **Postgres.** Neon has a free database, and you can create the second login the app expects. Any Postgres 16 works.
