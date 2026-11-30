@@ -68,8 +68,10 @@ pnpm test:e2e
 
 `NEXT_PUBLIC_API_URL` is set for the **preview** environment to
 `http://localhost:4000` so the build is deterministic; it is not a working public API.
-When the API is hosted, replace it with the real HTTPS origin in both preview and
-production, enable `main`, and redeploy.
+The browser calls `/api` on the web origin; Next rewrites `/api/:path*` to this destination
+server-side. A preview deployment therefore builds, but its login calls cannot reach a
+laptop. When the API is hosted, replace the value with the real HTTPS origin in both
+preview and production, enable `main`, and redeploy.
 
 ## Why the API is not on Vercel
 
