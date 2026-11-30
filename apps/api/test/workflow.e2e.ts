@@ -236,10 +236,20 @@ describe('return, sanction, and reject', () => {
     expect(jump.status).toBe(409);
     const appPool = makePool(process.env.DATABASE_URL as string);
     await expect(appPool.query(`UPDATE application_events SET type = 'TAMPERED'`)).rejects.toThrow(/permission denied/);
+    await expect(appPool.query(`UPDATE decisions SET note = 'x'`)).rejects.toThrow(/permission denied/);
+    await expect(appPool.query(`DELETE FROM enquiry_reports`)).rejects.toThrow(/permission denied/);
     await appPool.end();
     const adminPool = makePool(process.env.DATABASE_ADMIN_URL as string);
     await expect(adminPool.query(`UPDATE application_events SET type = 'TAMPERED'`)).rejects.toThrow(/append-only/);
+    await expect(adminPool.query(`UPDATE decisions SET note = 'x'`)).rejects.toThrow(/append-only/);
+    await expect(adminPool.query(`UPDATE enquiry_reports SET notes_text = notes_text`)).rejects.toThrow(/append-only/);
     await adminPool.end();
+  });
+
+  it('issues a distinct number for eight receipts at once', async () => {
+    const created = await Promise.all(Array.from({ length: 8 }, () => createApplication(receiver, {})));
+    const numbers = created.map((item) => item.applicationNo);
+    expect(new Set(numbers).size).toBe(8);
   });
 });
 
@@ -269,6 +279,36 @@ describe('AI suggestions stay out of the decision', () => {
     const ai = history.body.find((event: { type: string }) => event.type === 'AI_SUGGESTION');
     expect(ai.actorId).toBeNull();
     expect(ai.payload.noteBn).toContain('খসড়া');
+  });
+
+  it('keeps spaced, dashed, and Bangla-digit numbers out of the model payload', async () => {
+    const created = await createApplication(receiver, {});
+    const suggestion = await request(app.getHttpServer())
+      .post(`/applications/${created.id}/suggestions`)
+      .set('Authorization', `Bearer ${receiver}`)
+      .send({
+        kind: 'ENQUIRY_STRUCTURE',
+        notes: 'আধার 1234 5678 9012 এবং ১২৩৪৫৬৭৮৯০১২। ফোন +91 98300 12345। অ্যাকাউন্ট 1234-567890-123456।',
+      });
+    expect(suggestion.status).toBe(200);
+    const pool = makePool(process.env.DATABASE_ADMIN_URL as string);
+    const stored = await pool.query(`SELECT input_redacted::text AS payload FROM ai_suggestions WHERE id = $1`, [
+      suggestion.body.suggestion.id,
+    ]);
+    await pool.end();
+    const payload = stored.rows[0].payload as string;
+    for (const secret of [
+      '1234 5678 9012',
+      '123456789012',
+      '১২৩৪৫৬৭৮৯০১২',
+      '+91 98300 12345',
+      '9830012345',
+      '919830012345',
+      '1234-567890-123456',
+      '1234567890123456',
+    ]) {
+      expect(payload).not.toContain(secret);
+    }
   });
 });
 

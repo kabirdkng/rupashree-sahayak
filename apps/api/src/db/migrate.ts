@@ -5,13 +5,13 @@ import { makePool } from './pool';
 
 loadEnv();
 
-function sqlPath(): string {
+function sqlDir(): string {
   const candidates = [
-    path.resolve(__dirname, '../sql/001_init.sql'),
-    path.resolve(__dirname, '../../src/sql/001_init.sql'),
+    path.resolve(__dirname, '../sql'),
+    path.resolve(__dirname, '../../src/sql'),
   ];
   const found = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!found) throw new Error('Cannot find 001_init.sql');
+  if (!found) throw new Error('Cannot find the sql directory');
   return found;
 }
 
@@ -21,11 +21,14 @@ export async function migrate(): Promise<void> {
   const pool = makePool(connectionString);
   const client = await pool.connect();
   try {
+    const appPassword = (process.env.APP_DB_PASSWORD ?? 'rupashree').replace(/'/g, "''");
     await client.query(`
       DO $$
       BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rupashree_app') THEN
-          CREATE ROLE rupashree_app LOGIN PASSWORD 'rupashree' NOSUPERUSER NOBYPASSRLS;
+          CREATE ROLE rupashree_app LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOBYPASSRLS;
+        ELSE
+          ALTER ROLE rupashree_app WITH LOGIN PASSWORD '${appPassword}';
         END IF;
       END $$;
     `);
@@ -35,7 +38,27 @@ export async function migrate(): Promise<void> {
     console.warn('Could not create rupashree_app. Create that login yourself if it is missing.');
   }
   try {
-    await client.query(fs.readFileSync(sqlPath(), 'utf8'));
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        id text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    const dir = sqlDir();
+    const files = fs.readdirSync(dir).filter((file) => file.endsWith('.sql')).sort();
+    for (const file of files) {
+      const applied = await client.query(`SELECT 1 FROM schema_migrations WHERE id = $1`, [file]);
+      if (applied.rowCount) continue;
+      await client.query('BEGIN');
+      try {
+        await client.query(fs.readFileSync(path.join(dir, file), 'utf8'));
+        await client.query(`INSERT INTO schema_migrations (id) VALUES ($1)`, [file]);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    }
   } finally {
     client.release();
     await pool.end();

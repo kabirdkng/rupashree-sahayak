@@ -1,7 +1,8 @@
+import path from 'path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { DOCUMENT_ITEMS, addDaysISO, todayISO } from '@rupashree/shared';
 
-const shots = '/workspace/docs/screenshots';
+const shots = path.resolve(__dirname, '../../../docs/screenshots');
 
 test('a worker can move one application through enquiry to sanction, in Bangla', async ({ page, request }) => {
   await page.goto('/login');
@@ -12,6 +13,9 @@ test('a worker can move one application through enquiry to sanction, in Bangla',
   await expect(page.getByText('মৌসুমী বিশ্বাস')).toBeVisible();
   await expect(page.locator('body')).toContainText(/[০-৯]/);
   await expect(page.locator('body')).toContainText(/\d{3}\/20\d{2}-\d{2}/);
+  await page.getByRole('button', { name: 'সব' }).click();
+  await expect(page.getByText('দেরি হয়ে গেছে')).toHaveCount(0);
+  await expect(page.getByText('টাকা দেওয়া হয়েছে').first()).toBeVisible();
   await page.screenshot({ path: `${shots}/overview.png`, fullPage: true });
 
   const created = await createCleanApplication(request);

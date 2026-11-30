@@ -39,6 +39,8 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
+Migrate and seed build the shared package first. Set `APP_DB_PASSWORD` to the same password you put in `DATABASE_URL` for `rupashree_app`. Migrate creates that login with this password, or changes it if the login already exists. Set `JWT_SECRET` to a long random string. A production process exits immediately if that variable is missing or still a placeholder.
+
 Seed once. Running it again wipes the tables and puts the demo block back. After that, change is normal use of the app, not another seed.
 
 ## 2. API

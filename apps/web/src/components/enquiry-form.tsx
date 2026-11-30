@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ENQUIRY_POINTS } from '@rupashree/shared';
-import { api } from '@/lib/api';
+import { api, shouldKeepInOutbox } from '@/lib/api';
 import { clearDraft, enqueueOutbox, loadDraft, removeOutbox, saveDraft } from '@/lib/offline';
+import { loadSession } from '@/lib/session';
 import type { CaseDetail, EnquiryDraft, Suggestion, Witness } from '@/lib/types';
 import { askSuggestion, guardNote } from './suggest';
 
@@ -107,19 +108,24 @@ export function EnquiryForm({ app, onChange }: { app: CaseDetail; onChange: (nex
       answers,
       witnesses,
     };
+    const userId = loadSession()?.user.id;
+    if (!userId) {
+      setError('আবার ঢুকতে হবে।');
+      return;
+    }
     setBusy(true);
     setError('');
-    await enqueueOutbox({ id: draft.idempotencyKey as string, applicationId: app.id, body });
+    await enqueueOutbox({ id: draft.idempotencyKey as string, userId, applicationId: app.id, body });
     try {
       const next = await api<CaseDetail>(`/applications/${app.id}/enquiry`, { method: 'POST', body });
       await removeSafe(draft.idempotencyKey as string, app.id);
       onChange(next);
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : '';
-      if (message.includes('নেটওয়ার্ক')) {
-        setOfflineNote('নেটওয়ার্ক নেই। রিপোর্ট এই ফোনে রয়ে গেছে। সিগন্যাল এলে আপনাআপনি যাবে, দুবার জমা হবে না।');
+      if (shouldKeepInOutbox(reason)) {
+        setOfflineNote('নেটওয়ার্ক নেই, বা সার্ভার এই মুহূর্তে নেয়নি। রিপোর্ট এই ফোনে রয়ে গেছে। সিগন্যাল এলে আপনাআপনি যাবে, দুবার জমা হবে না।');
       } else {
-        setError(message || 'জমা হয়নি।');
+        await removeOutbox(draft.idempotencyKey as string);
+        setError(reason instanceof Error ? reason.message : 'জমা হয়নি।');
       }
     } finally {
       setBusy(false);

@@ -86,7 +86,7 @@ Every action needs a signed-in person with the right role. Nothing moves a file 
 
 ### History
 
-A timeline in Bangla: who did what, when, from which step to which, with their note and any letter. Model drafts show up on the same timeline, marked as drafts, including whether the worker kept, edited, or ignored them. It is an append-only event table. The app login cannot update or delete a row, and a trigger blocks anyone else, including the table owner, from rewriting one.
+A timeline in Bangla: who did what, when, from which step to which, with their note and any letter. Model drafts show up on the same timeline, marked as drafts, including whether the worker kept, edited, or ignored them. `application_events` has no UPDATE or DELETE grant for the app login, and a trigger rejects those statements for every role, including the table owner. The owner can still TRUNCATE the table, which is how the seed starts over. Enquiry reports and decisions are insert-only in the same way.
 
 ## 4. Where a model helps, and why only there
 
@@ -103,12 +103,12 @@ The flags (income close to the ceiling, fewer than five witnesses, a No in the e
 ### Guardrails
 
 1. **Schema.** Every call is asked for JSON and checked with zod. If it does not parse, it is thrown away.
-2. **Script.** Text for people has to be Bengali (U+0980–U+09FF), apart from digits, punctuation, the danda, and a short allow-list (`IFSC`, `NEFT`, `BDO`, `GP`). Devanagari and an English sentence fail the check. There is a length cap.
+2. **Script.** Text for people has to be Bengali (U+0980–U+09FF), apart from digits, punctuation, the danda, and a short allow-list (`IFSC`, `NEFT`, `BDO`, `GP`, `EPIC`, `MICR`). Devanagari and an English sentence fail the check. There is a length cap.
 3. **Evidence.** An enquiry point the model marks Yes or No must quote a span that is in the notes, after whitespace is folded. If the quote is not there, that point drops to "not sure". If every quote fails, the whole suggestion is discarded.
 4. **Hand-written fallback.** If the model is off, errors, times out, or trips a guard, the worker gets the authored Bangla (return reasons, rejection letter, case summary) or a blank checklist. The workflow never waits on the model. With no API key, this is the path every time.
 5. **Re-check on read.** A suggestion is stored with a hash of the redacted input and the prompt and rules versions. If the file or the rules changed, the old suggestion is not treated as current.
 6. **No automatic decisions.** State changes go through the decision endpoints, which require a person and a role. Suggestions live in `ai_suggestions`. There is no path from that table to a new state. The tests check that a suggestion leaves the file where it was.
-7. **Nothing sensitive in the prompt.** Bank last-four, IFSC, phone, and anything that looks like an Aadhaar (12 digits) or an EPIC (three letters and seven digits) is stripped before the request is built. A last check refuses to send the request if a known secret is still in the text. The demo does not store a full account number, an Aadhaar, or an EPIC at all.
+7. **Nothing sensitive in the prompt.** Bank last-four, IFSC, phone, and anything that looks like an Aadhaar (12 digits), an account number (9 to 18 digits), or an EPIC (three letters and seven digits) is stripped before the request is built. Spaces, dashes, and Bangla digits are folded first, so `1234 5678 9012`, `১২৩৪৫৬৭৮৯০১২`, `+91 98300 12345`, and `1234-567890-123456` are removed too. A last check refuses to send the request if a known secret is still in the text. The demo does not store a full account number, an Aadhaar, or an EPIC at all.
 
 Set `AI_ENABLED=false`, or leave `LLM_API_KEY` empty, and every one of these screens still works.
 
@@ -158,9 +158,9 @@ Out of scope, on purpose: municipal and corporation flows, the real IFMS payment
 ```
 blocks, gram_panchayats, users
 applications          state, version, documents, enquiry_draft, bank_last4, ifsc
-enquiry_reports       answers, witnesses, recommend, client_idempotency_key UNIQUE
-decisions             action, reasons, letter, decided_by NOT NULL
-application_events    append-only
+enquiry_reports       answers, witnesses, recommend, client_idempotency_key UNIQUE, insert-only
+decisions             action, reasons, letter, decided_by NOT NULL, insert-only
+application_events    insert-only (owner can still TRUNCATE)
 ai_suggestions        input hash, redacted input, prompt version, guard result, outcome
 ```
 
@@ -179,7 +179,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-The API is on port 4000 and the web app on port 3000. `pnpm dev` builds the shared package first.
+`pnpm db:migrate` and `pnpm db:seed` build `@rupashree/shared` first, so a clean checkout does not need a separate build before them. The API is on port 4000 and the web app on port 3000. `pnpm dev` builds the shared package first as well.
 
 If you do not want Docker, any local Postgres 16 with a superuser `rupashree` / `rupashree` and a database of the same name will do. Create it, then run migrate and seed. Skip `REDIS_URL` if you have no Redis.
 
@@ -189,7 +189,8 @@ If you do not want Docker, any local Postgres 16 with a superuser `rupashree` / 
 DATABASE_URL=postgres://rupashree_app:rupashree@localhost:5432/rupashree
 DATABASE_ADMIN_URL=postgres://rupashree:rupashree@localhost:5432/rupashree
 REDIS_URL=redis://localhost:6379
-JWT_SECRET=change-me
+JWT_SECRET=put-a-long-random-string-here
+APP_DB_PASSWORD=rupashree
 LLM_BASE_URL=https://api.openai.com/v1
 LLM_API_KEY=
 LLM_MODEL=gpt-4o-mini
@@ -200,14 +201,17 @@ NEXT_PUBLIC_API_URL=http://localhost:4000
 
 `NEXT_PUBLIC_API_URL` is read when the web app is built. For `pnpm dev`, the Next config loads the root `.env`.
 
+`APP_DB_PASSWORD` is the password migrate sets on the `rupashree_app` login. It has to match the password inside `DATABASE_URL`. In production the API exits on startup if `JWT_SECRET` is missing or still a placeholder (`change-me`, or the sample string in `.env.example`).
+
 Tests:
 
 ```bash
 pnpm test          # rules, guards, and the API workflow
+pnpm build         # required before the UI test
 pnpm test:e2e      # one mobile, Bangla pass through the UI
 ```
 
-`pnpm test` needs the database from the steps above. It covers the state machine (every allowed and forbidden transition, including the wrong role), eligibility and the deadline rules, the Bangla script guard and the evidence check (including Devanagari, an English sentence, and a quote that is not in the notes), and an API pass through return, reject, and sanction, plus block isolation, the append-only history, and a suggestion that does not contain the bank number and does not change the state.
+`pnpm test` needs the database from the steps above. It wipes that database and loads the seed again, then adds its own files, so do not run it against a database you want to keep. It covers the state machine (every allowed and forbidden transition, including the wrong role), eligibility and the deadline rules, the Bangla script guard and the evidence check (including Devanagari, an English sentence, and a quote that is not in the notes), and an API pass through return, reject, and sanction, plus block isolation, the append-only history, and a suggestion that does not contain the bank number and does not change the state.
 
 The UI test logs in as all three people, on a 390×844 viewport, and takes a file from receipt to sanction. It also checks that an application number on the page is still in Latin digits.
 

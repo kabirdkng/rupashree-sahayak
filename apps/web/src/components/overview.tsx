@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { STATE_LABELS, daysAtStepLabel, daysLeftLabel, formatBnDate, formatIdentifier, paymentDeadline } from '@rupashree/shared';
+import { STATE_LABELS, TERMINAL_STATES, daysAtStepLabel, daysLeftLabel, formatBnDate, formatIdentifier, paymentDeadline, type AppState } from '@rupashree/shared';
 import { api } from '@/lib/api';
 import type { ListItem, Meta, Session } from '@/lib/types';
 import { Shell } from './shell';
@@ -60,7 +60,7 @@ export function Overview({ session }: { session: Session }) {
       {rows === null && <p>তালিকা আসছে…</p>}
       {rows?.length === 0 && <div className="card">এই ছাঁকে কোনো আবেদন নেই।</div>}
       {rows?.map((item) => {
-        const tone = item.daysLeft < 0 || item.daysLeft <= 7 ? 'danger' : item.daysLeft <= 14 ? 'warn' : 'ok';
+        const badge = deadlineBadge(item.state, item.daysLeft);
         return (
           <Link key={item.id} href={`/applications/${item.id}`} className="card" data-testid="case-card">
             <div className="case-top">
@@ -70,7 +70,7 @@ export function Overview({ session }: { session: Session }) {
                 <p style={{ margin: '6px 0 0', fontWeight: 700 }}>{STATE_LABELS[item.state].bn}</p>
                 <span className="en">{STATE_LABELS[item.state].en}</span>
               </div>
-              <div className={`days ${tone}`} data-testid="days-left">{daysLeftLabel(item.daysLeft)}</div>
+              <div className={badge.className} data-testid="days-left">{badge.text}</div>
             </div>
             <p className="reason">{item.waitingReason}</p>
             <p className="quiet">{daysAtStepLabel(item.daysAtStep)}</p>
@@ -82,4 +82,12 @@ export function Overview({ session }: { session: Session }) {
       })}
     </Shell>
   );
+}
+
+function deadlineBadge(state: AppState, daysLeft: number): { className: string; text: string } {
+  if (TERMINAL_STATES.includes(state)) {
+    return { className: 'days done', text: STATE_LABELS[state].bn };
+  }
+  const tone = daysLeft < 0 || daysLeft <= 7 ? 'danger' : daysLeft <= 14 ? 'warn' : 'ok';
+  return { className: `days ${tone}`, text: daysLeftLabel(daysLeft) };
 }

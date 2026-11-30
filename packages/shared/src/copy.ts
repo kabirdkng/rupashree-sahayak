@@ -97,7 +97,7 @@ export function authoredCaseSummary(input: SummaryInput): string {
   }
 
   const problem = input.problems.length
-    ? `খেয়াল করার কথা: ${input.problems.slice(0, 3).join(' ')}`
+    ? `খেয়াল করার কথা: ${input.problems.join(' ')}`
     : 'নিয়মে বড় কোনো ফাঁক দেখা যাচ্ছে না। তবু পুরো ফাইলটা দেখে নিন।';
 
   return `${input.applicantName}, ${where}। পরিবারের বছরে আয় ${money}। অনুমোদন হলে ${grant} তার নিজের অ্যাকাউন্টে যাবে। ${time} ${enquiry} ${problem}`;

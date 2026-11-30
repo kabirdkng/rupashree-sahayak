@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
   STATE_LABELS,
+  TERMINAL_STATES,
   daysAtStepLabel,
   daysLeftLabel,
   formatBnDate,
@@ -57,7 +58,14 @@ export function CaseScreen({ session, id }: { session: Session; id: string }) {
     );
   }
 
-  const tone = app.daysLeft < 0 || app.daysLeft <= 7 ? 'danger' : app.daysLeft <= 14 ? 'warn' : 'ok';
+  const tone = TERMINAL_STATES.includes(app.state)
+    ? 'done'
+    : app.daysLeft < 0 || app.daysLeft <= 7
+      ? 'danger'
+      : app.daysLeft <= 14
+        ? 'warn'
+        : 'ok';
+  const daysText = TERMINAL_STATES.includes(app.state) ? STATE_LABELS[app.state].bn : daysLeftLabel(app.daysLeft);
   const role = session.user.role;
   const canScrutinise = app.state === 'RECEIVED' && (role === 'RECEIVER' || role === 'ADMIN');
   const canAssign = app.state === 'ACCEPTED' && (role === 'RECEIVER' || role === 'SANCTIONING_OFFICER' || role === 'ADMIN');
@@ -75,13 +83,13 @@ export function CaseScreen({ session, id }: { session: Session; id: string }) {
           <p style={{ fontWeight: 700, margin: '6px 0 0' }}>{STATE_LABELS[app.state].bn}</p>
           <span className="en">{STATE_LABELS[app.state].en}</span>
         </div>
-        <div className={`days ${tone}`}>{daysLeftLabel(app.daysLeft)}</div>
+        <div className={`days ${tone}`}>{daysText}</div>
       </div>
       <p className="reason">{app.waitingReason}</p>
       <p className="quiet">
         {formatIdentifier(app.applicationNo)} · বিয়ে {formatBnDate(app.marriageDate)} · শেষ তারিখ {formatBnDate(paymentDeadline(app.marriageDate))} · {daysAtStepLabel(app.daysAtStep)}
       </p>
-      <p className="quiet">বর: {app.groomName}. অ্যাকাউন্টের শেষ চার সংখ্যা: {app.bankLast4 ?? 'নেই'}। IFSC: {app.ifsc ?? 'নেই'}।</p>
+      <p className="quiet">বর: {app.groomName}। অ্যাকাউন্টের শেষ চার সংখ্যা: {app.bankLast4 ?? 'নেই'}। IFSC: {app.ifsc ?? 'নেই'}।</p>
       <p><Link href={`/applications/${app.id}/history`}>ইতিহাস দেখুন</Link></p>
       {error && <div className="banner bad">{error}</div>}
       {canScrutinise && <Scrutiny app={app} onChange={setApp} />}

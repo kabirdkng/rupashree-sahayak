@@ -134,41 +134,34 @@ export class ApplicationsService {
       const gp = await client.query(`SELECT id FROM gram_panchayats WHERE id = $1`, [body.gpId]);
       if (!gp.rows[0]) badRequest('এই গ্রাম পঞ্চায়েত এই ব্লকের নয়।');
       const fy = financialYear(body.receivedOn);
-      let applicationNo = '';
-      let id = '';
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        const last = await client.query(
-          `SELECT application_no FROM applications WHERE block_id = $1 AND application_no LIKE $2 ORDER BY application_no DESC LIMIT 1`,
-          [user.blockId, `%/${fy}`],
-        );
-        const previous = last.rows[0]?.application_no as string | undefined;
-        const serial = previous ? Number(previous.slice(0, 3)) + 1 : 1;
-        applicationNo = `${String(serial).padStart(3, '0')}/${fy}`;
-        try {
-          const inserted = await client.query(
-            `INSERT INTO applications (
-              block_id, gp_id, application_no, applicant_name, applicant_dob, groom_name, groom_dob,
-              family_income, marriage_date, received_on, village_bn, bank_last4, ifsc, bank_in_own_name,
-              born_in_wb, resident_years, parents_permanent_resident, unmarried_declared, first_marriage_declared,
-              documents, state
-            ) VALUES (
-              $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,'RECEIVED'
-            ) RETURNING id`,
-            [
-              user.blockId, body.gpId, applicationNo, body.applicantName, body.applicantDob, body.groomName, body.groomDob,
-              body.familyIncome, body.marriageDate, body.receivedOn, body.villageBn,
-              body.bankLast4 ?? null, body.ifsc ? body.ifsc.toUpperCase() : null, body.bankInOwnName,
-              body.bornInWb, body.residentYears ?? null, body.parentsPermanentResident,
-              body.unmarriedDeclared, body.firstMarriageDeclared, JSON.stringify(documents),
-            ],
-          );
-          id = inserted.rows[0].id as string;
-          break;
-        } catch (error) {
-          if ((error as { code?: string }).code === '23505' && attempt < 2) continue;
-          throw error;
-        }
-      }
+      // One receipt at a time per block and financial year. A retry inside this
+      // transaction cannot see its own unique-violation, so the lock is the serial.
+      await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`${user.blockId}:${fy}`]);
+      const last = await client.query(
+        `SELECT application_no FROM applications WHERE block_id = $1 AND application_no LIKE $2 ORDER BY application_no DESC LIMIT 1`,
+        [user.blockId, `%/${fy}`],
+      );
+      const previous = last.rows[0]?.application_no as string | undefined;
+      const serial = previous ? Number(previous.slice(0, 3)) + 1 : 1;
+      const applicationNo = `${String(serial).padStart(3, '0')}/${fy}`;
+      const inserted = await client.query(
+        `INSERT INTO applications (
+          block_id, gp_id, application_no, applicant_name, applicant_dob, groom_name, groom_dob,
+          family_income, marriage_date, received_on, village_bn, bank_last4, ifsc, bank_in_own_name,
+          born_in_wb, resident_years, parents_permanent_resident, unmarried_declared, first_marriage_declared,
+          documents, state
+        ) VALUES (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,'RECEIVED'
+        ) RETURNING id`,
+        [
+          user.blockId, body.gpId, applicationNo, body.applicantName, body.applicantDob, body.groomName, body.groomDob,
+          body.familyIncome, body.marriageDate, body.receivedOn, body.villageBn,
+          body.bankLast4 ?? null, body.ifsc ? body.ifsc.toUpperCase() : null, body.bankInOwnName,
+          body.bornInWb, body.residentYears ?? null, body.parentsPermanentResident,
+          body.unmarriedDeclared, body.firstMarriageDeclared, JSON.stringify(documents),
+        ],
+      );
+      const id = inserted.rows[0].id as string;
       await insertEvent(client, {
         applicationId: id,
         actorId: user.id,

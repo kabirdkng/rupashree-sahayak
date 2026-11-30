@@ -108,4 +108,38 @@ describe('what is sent to the model', () => {
     expect(() => assertNoSecrets(payload, ['4321'])).not.toThrow();
     expect(() => assertNoSecrets('account 123456789012', [])).toThrow(/personal number/);
   });
+
+  it('redacts an Aadhaar written with spaces', () => {
+    const redacted = redactForModel({ notes: 'আধার 1234 5678 9012 দেওয়া আছে।' });
+    const payload = JSON.stringify(redacted);
+    expect(payload).not.toContain('1234 5678 9012');
+    expect(payload).not.toContain('123456789012');
+    expect(payload).toContain('আধার');
+    expect(() => assertNoSecrets(payload, [])).not.toThrow();
+  });
+
+  it('redacts an Aadhaar written in Bangla digits', () => {
+    const redacted = redactForModel({ notes: 'আধার ১২৩৪৫৬৭৮৯০১২।' });
+    const payload = JSON.stringify(redacted);
+    expect(payload).not.toContain('১২৩৪৫৬৭৮৯০১২');
+    expect(payload).not.toContain('123456789012');
+    expect(() => assertNoSecrets('নম্বর ১২৩৪ ৫৬৭৮ ৯০১২ আছে', [])).toThrow(/personal number/);
+  });
+
+  it('redacts a phone number written with spaces', () => {
+    const redacted = redactForModel({ notes: 'ফোন +91 98300 12345।' });
+    const payload = JSON.stringify(redacted);
+    expect(payload).not.toContain('+91 98300 12345');
+    expect(payload).not.toContain('9830012345');
+    expect(payload).not.toContain('919830012345');
+    expect(() => assertNoSecrets(payload, [])).not.toThrow();
+  });
+
+  it('redacts an account number written with dashes', () => {
+    const redacted = redactForModel({ notes: 'অ্যাকাউন্ট 1234-567890-123456।' });
+    const payload = JSON.stringify(redacted);
+    expect(payload).not.toContain('1234-567890-123456');
+    expect(payload).not.toContain('1234567890123456');
+    expect(() => assertNoSecrets(payload, [])).not.toThrow();
+  });
 });

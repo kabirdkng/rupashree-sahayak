@@ -12,7 +12,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @rupashree/shared build",
     "test": "vitest run",
+    "predb:migrate": "pnpm --filter @rupashree/shared build",
     "db:migrate": "tsx src/db/migrate.ts",
+    "predb:seed": "pnpm --filter @rupashree/shared build",
     "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {

@@ -2,33 +2,37 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ROLE_LABELS } from '@rupashree/shared';
-import { api } from '@/lib/api';
+import { api, shouldKeepInOutbox } from '@/lib/api';
 import { listOutbox, removeOutbox } from '@/lib/offline';
 import { clearSession } from '@/lib/session';
 import type { Session } from '@/lib/types';
 
 export function Shell({ session, children }: { session: Session; children: React.ReactNode }) {
   const router = useRouter();
+  const [outboxNote, setOutboxNote] = useState('');
   useEffect(() => {
     const flush = () => {
-      void listOutbox().then(async (items) => {
+      void listOutbox(session.user.id).then(async (items) => {
+        const failed: string[] = [];
         for (const item of items) {
           try {
             await api(`/applications/${item.applicationId}/enquiry`, { method: 'POST', body: item.body });
             await removeOutbox(item.id);
           } catch (error) {
-            const message = error instanceof Error ? error.message : '';
-            if (!message.includes('নেটওয়ার্ক')) break;
+            if (shouldKeepInOutbox(error)) break;
+            await removeOutbox(item.id);
+            failed.push(error instanceof Error ? error.message : 'জমা হয়নি।');
           }
         }
+        if (failed.length) setOutboxNote(failed.join(' '));
       });
     };
     flush();
     window.addEventListener('online', flush);
     return () => window.removeEventListener('online', flush);
-  }, []);
+  }, [session.user.id]);
 
   return (
     <>
@@ -54,7 +58,10 @@ export function Shell({ session, children }: { session: Session; children: React
           </button>
         </nav>
       </header>
-      <main className="wrap">{children}</main>
+      <main className="wrap">
+        {outboxNote && <div className="banner bad">{outboxNote}</div>}
+        {children}
+      </main>
     </>
   );
 }
