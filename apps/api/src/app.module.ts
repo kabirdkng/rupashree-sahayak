@@ -1,5 +1,5 @@
-import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ApplicationsController } from './applications/applications.controller';
 import { ApplicationsService } from './applications/applications.service';
 import { WorkflowService } from './applications/workflow.service';
@@ -9,6 +9,7 @@ import { AuthService } from './auth/auth.service';
 import { DbService } from './db/db.service';
 import { HealthController } from './health.controller';
 import { ApiExceptionFilter } from './http-exception.filter';
+import { NoStoreInterceptor, NoStoreMiddleware } from './http/no-store.interceptor';
 import { MetricsController } from './metrics/metrics.controller';
 import { MetricsService } from './metrics/metrics.service';
 import { SuggestionsController } from './suggestions/suggestions.controller';
@@ -31,6 +32,11 @@ import { SuggestionsService } from './suggestions/suggestions.service';
     MetricsService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: NoStoreInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(NoStoreMiddleware).forRoutes('*');
+  }
+}

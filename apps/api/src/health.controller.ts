@@ -10,6 +10,7 @@ export class HealthController {
   @Public()
   @Get('health')
   health() {
+    if (process.env.NODE_ENV === 'production') return { ok: true };
     return { ok: true, ai: aiMode(), jobs: this.suggestions.mode };
   }
 }

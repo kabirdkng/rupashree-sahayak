@@ -63,7 +63,8 @@ PORT=4000
 
 Leave `LLM_API_KEY` empty until you want the model. `AI_ENABLED=false` forces the fallbacks even if a key is present.
 
-Health check: `GET /health` returns `{ "ok": true, "ai": "fallback"|"model", "jobs": "inline"|"redis" }`.
+Health check: `GET /health` returns `{ "ok": true }` in production. Outside production it also returns
+`"ai": "fallback"|"model"` and `"jobs": "inline"|"redis"` for local debugging.
 
 On Render, use the root Dockerfile, or a native Node service with:
 
