@@ -4,7 +4,7 @@
 with real applicant data. "100%" here means every code-side P0/P1 is closed and the only
 remaining blockers are external hosting/secrets.
 
-## Current state after `9b46e6e`
+## Current state on `pr/ops-readiness` (after `9b46e6e`)
 
 | Area | Status |
 |---|---|
@@ -19,8 +19,8 @@ remaining blockers are external hosting/secrets.
 | Vercel preview build gate | Ready |
 | Strict CSP | **Open (P0)** |
 | Model quota, usage, model identity, spans | **Open (P1)** |
-| Readiness endpoint, graceful shutdown, request logs | **Open (P1)** |
-| Backup/restore drill, alert route | **Open (P1, ops)** |
+| Readiness endpoint, graceful shutdown, request logs | Ready (PR C) |
+| Backup/restore runbook, alert thresholds | Runbook ready; host drill and alert route still open |
 | Pagination / load test | **Open (P2)** |
 | A11y: tab semantics, announced errors, 48px topbar | **Open (P2)** |
 | Live API host + Vercel production + `[LIVE_URL]` | **External blocker** |
@@ -36,7 +36,9 @@ A pilot is go when:
 - [ ] Login lockout works; demo passwords are rotated for the pilot.
 - [ ] Model quota and usage are recorded; fallback rate is visible.
 - [ ] `/ready` checks the database; shutdown is graceful; request logs have no PII.
-- [ ] Backup and restore have been performed once.
+      Implemented and tested in PR C; re-check on the pilot host.
+- [ ] Backup and restore have been performed once. Runbook and row-count check are in
+      `docs/release/OPS_RUNBOOK.md`; the host drill is still open.
 - [ ] Lighthouse mobile is measured on `/login` and `/`; target 100/100/100/100.
 - [ ] A smoke run passes on the pilot URL: login, scrutiny, enquiry, sanction, history.
 - [ ] Data is demo only; no real Aadhaar/EPIC/account/phone.
@@ -69,12 +71,20 @@ A pilot is go when:
 
 ### PR C — Ops readiness (P1)
 
+Implemented on `pr/ops-readiness`:
+
 - `GET /ready`: `SELECT 1` on the app pool; 200/503. `/health` stays liveness.
-- `app.enableShutdownHooks()`; pools/queues close.
-- Request-id middleware and one structured JSON log line per request (no query/PII).
-- `docs/release/OPS_RUNBOOK.md`: backup, restore, rotate secrets, alert thresholds,
-  seed-reset for demo.
-- Tests: `/ready` 200; request-id header; no PII in the log line.
+- `app.enableShutdownHooks()`; `DbService` ends both pools and the suggestions
+  worker/queue close on module destroy.
+- `RequestLogMiddleware`: request-id middleware and one structured JSON log line per
+  request (no query/PII); `/health` and `/ready` are skipped.
+- `docs/release/OPS_RUNBOOK.md`: backup, restore with row counts, rotate secrets,
+  alert thresholds, rollback digest/migration rule, and seed-reset for demo.
+- Tests: `/ready` 200; request-id header and supplied-id echo; no query/cookie/
+  authorization/body in the log line.
+
+Remaining ops work: run the backup/restore drill on the pilot host and connect the alert
+thresholds to a monitor.
 
 ### PR D — Pagination/load guard (P2)
 

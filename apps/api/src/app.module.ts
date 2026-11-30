@@ -11,6 +11,7 @@ import { DbService } from './db/db.service';
 import { HealthController } from './health.controller';
 import { ApiExceptionFilter } from './http-exception.filter';
 import { NoStoreInterceptor, NoStoreMiddleware } from './http/no-store.interceptor';
+import { RequestLogMiddleware } from './http/request-log.middleware';
 import { MetricsController } from './metrics/metrics.controller';
 import { MetricsService } from './metrics/metrics.service';
 import { SuggestionsController } from './suggestions/suggestions.controller';
@@ -39,6 +40,6 @@ import { SuggestionsService } from './suggestions/suggestions.service';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(NoStoreMiddleware).forRoutes('*');
+    consumer.apply(RequestLogMiddleware, NoStoreMiddleware).forRoutes('*');
   }
 }

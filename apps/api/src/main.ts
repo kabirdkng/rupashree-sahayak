@@ -10,6 +10,8 @@ loadEnv();
 async function bootstrap() {
   assertRuntimeConfig();
   const app = await NestFactory.create(AppModule);
+  // Close the Postgres pools and the suggestions worker/queue on SIGTERM/SIGINT.
+  app.enableShutdownHooks();
   // The API runs behind one hosting proxy (Render/Railway/Fly/Vercel). Trust exactly one
   // hop so req.ip is the client, not the proxy address.
   app.getHttpAdapter().getInstance().set('trust proxy', 1);

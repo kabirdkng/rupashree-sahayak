@@ -30,6 +30,7 @@ reviewable, has a single concern, and names the test that proves it. P0/P1 label
 | **6** | `pr/csp-strict` | Nonce middleware, inline-style removal, enforced CSP | `apps/web/src/middleware.ts`, components, `globals.css`, tests | CSP report-only → enforce; Lighthouse | Pilot/100 | Deferred |
 | **7** | `pr/cookie-session` | `HttpOnly` session cookie, CSRF/origin check, same-origin `/api` proxy | API auth, web session/middleware, tests | Login/logout/expiry/CSRF/cookie proxy | Pilot | Merged |
 | **8** | `pr/login-throttle` | Login rate limit and lockout (in-memory) | `apps/api/src/auth/login-throttle.service.ts`, `auth.controller.ts`, `main.ts`, `app.module.ts`, `http-exception.filter.ts`, tests | 5 bad logins → 429; success resets; separate keys | Pilot | Merged |
+| **9** | `pr/ops-readiness` | `/ready`, graceful shutdown, request IDs/logs, ops runbook | `apps/api/src/health.controller.ts`, `main.ts`, `app.module.ts`, `http/request-log.middleware.ts`, `apps/api/test/ops.e2e.ts`, `docs/release/OPS_RUNBOOK.md`, release docs | `/ready` 200, request-id header/echo, no query or PII in log line | Pilot | In review |
 
 PR 6 (strict CSP) is deliberately not in the first release. It changes the rendering model
 and needs its own review window. Shipping it with the auth changes would make the rollback
@@ -76,6 +77,6 @@ If a PR cannot pass its own test, it does not merge. Do not merge a red gate.
 
 ## First release contents
 
-The first release to `main` is PRs 1–8. It is a **demo/pilot-with-fake-data** release:
+The first release to `main` is PRs 1–9. It is a **demo/pilot-with-fake-data** release:
 strict CSP, model quota, and live deployment remain open and are listed in the release
 gate. The release note must say that plainly.
