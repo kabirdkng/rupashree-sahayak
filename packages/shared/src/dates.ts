@@ -9,10 +9,23 @@ export function todayISO(now = new Date()): string {
   }).format(now);
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True only for a real calendar date in `YYYY-MM-DD`, year 1900-2100. */
+export function isRealISODate(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < 1900 || year > 2100) return false;
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day;
+}
+
 export function parseISODate(value: string): number {
-  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
-  if (!year || !month || !day) throw new Error(`Bad date: ${value}`);
-  return Date.UTC(year, month - 1, day);
+  const day = value.slice(0, 10);
+  if (!isRealISODate(day)) throw new Error(`Bad date: ${value}`);
+  return Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
 }
 
 export function formatISODate(utcMs: number): string {
