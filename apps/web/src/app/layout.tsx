@@ -4,7 +4,7 @@ import './globals.css';
 
 const bengali = Noto_Sans_Bengali({
   subsets: ['bengali'],
-  weight: ['400', '600', '700'],
+  weight: 'variable',
   display: 'swap',
   variable: '--font-bengali',
 });

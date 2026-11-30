@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+# pnpm 10 moved these settings out of package.json. Only allow build scripts we need.
+onlyBuiltDependencies:
+  - '@nestjs/core'
+  - esbuild
+  - msgpackr-extract

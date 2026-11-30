@@ -7,21 +7,31 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "pnpm --filter @rupashree/shared build && pnpm --parallel --filter @rupashree/shared --filter @rupashree/api --filter @rupashree/web dev",
+    "dev": "node scripts/dev.mjs",
+    "dev:raw": "pnpm --filter @rupashree/shared build && pnpm --parallel --filter @rupashree/shared --filter @rupashree/api --filter @rupashree/web dev",
     "build": "pnpm -r build",
     "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
     "test:e2e": "pnpm --filter @rupashree/web test:e2e",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test",
+    "verify:full": "pnpm verify && pnpm build && pnpm test:e2e",
+    "doctor": "node scripts/doctor.mjs",
+    "db:up": "docker compose up -d --wait postgres redis",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --wait postgres redis && pnpm db:migrate && pnpm db:seed",
     "db:migrate": "pnpm --filter @rupashree/api db:migrate",
-    "db:seed": "pnpm --filter @rupashree/api db:seed"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": ["@nestjs/core", "esbuild", "msgpackr-extract"]
+    "db:seed": "pnpm --filter @rupashree/api db:seed",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.16.0",
     "eslint": "^9.16.0",
+    "prettier": "^3.10.1",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.2"
   }

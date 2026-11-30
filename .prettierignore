@@ -1,0 +1,21 @@
+node_modules
+dist
+.next
+out
+coverage
+playwright-report
+test-results
+blob-report
+pnpm-lock.yaml
+*.tsbuildinfo
+*.log
+.env
+.env.*
+
+# Prose and SQL are reviewed by humans; do not reflow them.
+*.md
+*.mdx
+*.sql
+
+apps/web/public
+docs

@@ -173,19 +173,24 @@ git clone https://github.com/kabirdkng/rupashree-sahayak.git
 cd rupashree-sahayak
 pnpm install
 cp .env.example .env
-docker compose up -d postgres redis
+pnpm run doctor          # checks env, ports, Postgres, Redis, migrations, RLS
+pnpm db:up
 pnpm db:migrate
 pnpm db:seed
 pnpm dev
 ```
 
-`pnpm db:migrate` and `pnpm db:seed` build `@rupashree/shared` first, so a clean checkout does not need a separate build before them. The API is on port 4000 and the web app on port 3000. `pnpm dev` builds the shared package first as well.
+`pnpm run doctor` is read-only and tells you exactly what is missing before you start. `pnpm dev` starts Postgres and Redis if they are not running, builds `@rupashree/shared` once, then runs the shared watcher, the API, and the web app. It does not migrate or seed on its own. Ports come from `.env` (`WEB_PORT`, `API_PORT`, `POSTGRES_PORT`, `REDIS_PORT`). The full harness, including git hooks and CI parity, is in [docs/LOCAL_HARNESS.md](docs/LOCAL_HARNESS.md).
+
+The API is on port 4000 and the web app on port 3000 by default. `pnpm db:migrate` and `pnpm db:seed` build `@rupashree/shared` first, so a clean checkout does not need a separate build before them.
 
 If you do not want Docker, create a Postgres 16 database and a superuser yourself. Put that password in `POSTGRES_PASSWORD` and in `DATABASE_ADMIN_URL`. Pick a different password for `APP_DB_PASSWORD` and use it in `DATABASE_URL`. Migrate creates the `rupashree_app` login with `APP_DB_PASSWORD` when that variable is set. It does not invent a password, and it does not change an existing login when the variable is absent. Skip `REDIS_URL` if you have no Redis.
 
 `.env`:
 
 ```
+POSTGRES_PORT=5432
+REDIS_PORT=6379
 POSTGRES_PASSWORD=<password for the postgres superuser>
 APP_DB_PASSWORD=<password for rupashree_app>
 DATABASE_URL=postgres://rupashree_app:<app password>@localhost:5432/rupashree
@@ -196,9 +201,13 @@ LLM_BASE_URL=https://api.openai.com/v1
 LLM_API_KEY=
 LLM_MODEL=gpt-4o-mini
 AI_ENABLED=true
+WEB_PORT=3000
+API_PORT=4000
 WEB_ORIGIN=http://localhost:3000
 NEXT_PUBLIC_API_URL=http://localhost:4000
 ```
+
+If a default host port is taken, change `POSTGRES_PORT`/`REDIS_PORT` and update the two database URLs, or change `WEB_PORT`/`API_PORT` and the matching URLs. `pnpm run doctor` reports mismatches before you start.
 
 `NEXT_PUBLIC_API_URL` is read when the web app is built. For `pnpm dev`, the Next config loads the root `.env`.
 
@@ -207,10 +216,13 @@ In production the API exits on startup unless `JWT_SECRET` is at least 32 charac
 Tests:
 
 ```bash
+pnpm verify        # lint + typecheck + tests
 pnpm test          # rules, guards, and the API workflow
 pnpm build         # required before the UI test
 pnpm test:e2e      # one mobile, Bangla pass through the UI
 ```
+
+`pnpm verify:full` adds the production build and the UI test. `pnpm run doctor` first if a command cannot reach the database.
 
 `pnpm test` needs the database from the steps above. It wipes that database and loads the seed again, then adds its own files, so do not run it against a database you want to keep. It covers the state machine (every allowed and forbidden transition, including the wrong role), eligibility and the deadline rules, the Bangla script guard and the evidence check (including Devanagari, an English sentence, and a quote that is not in the notes), and an API pass through return, reject, and sanction, plus block isolation, the append-only history, and a suggestion that does not contain the bank number and does not change the state.
 
