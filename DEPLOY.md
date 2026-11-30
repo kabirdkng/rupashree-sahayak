@@ -39,7 +39,7 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-Migrate and seed build the shared package first. Set `APP_DB_PASSWORD` to the same password you put in `DATABASE_URL` for `rupashree_app`. Migrate creates that login with this password, or changes it if the login already exists. Set `JWT_SECRET` to a long random string. A production process exits immediately if that variable is missing or still a placeholder.
+Migrate and seed build the shared package first. Set `APP_DB_PASSWORD` to the same password you put in `DATABASE_URL` for `rupashree_app`. Migrate creates that login only when `APP_DB_PASSWORD` is set, and only then does it change an existing login's password. Production refuses to migrate or boot without it. Set `JWT_SECRET` to at least 32 random characters. Production exits if it is shorter or if it is one of the sample strings from this file or the README (`change-me`, `change-me-to-a-long-random-string`, `put-a-long-random-string-here`). Set `POSTGRES_PASSWORD` yourself for Docker Compose. Compose does not supply one.
 
 Seed once. Running it again wipes the tables and puts the demo block back. After that, change is normal use of the app, not another seed.
 

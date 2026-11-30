@@ -108,7 +108,7 @@ The flags (income close to the ceiling, fewer than five witnesses, a No in the e
 4. **Hand-written fallback.** If the model is off, errors, times out, or trips a guard, the worker gets the authored Bangla (return reasons, rejection letter, case summary) or a blank checklist. The workflow never waits on the model. With no API key, this is the path every time.
 5. **Re-check on read.** A suggestion is stored with a hash of the redacted input and the prompt and rules versions. If the file or the rules changed, the old suggestion is not treated as current.
 6. **No automatic decisions.** State changes go through the decision endpoints, which require a person and a role. Suggestions live in `ai_suggestions`. There is no path from that table to a new state. The tests check that a suggestion leaves the file where it was.
-7. **Nothing sensitive in the prompt.** Bank last-four, IFSC, phone, and anything that looks like an Aadhaar (12 digits), an account number (9 to 18 digits), or an EPIC (three letters and seven digits) is stripped before the request is built. Spaces, dashes, and Bangla digits are folded first, so `1234 5678 9012`, `১২৩৪৫৬৭৮৯০১২`, `+91 98300 12345`, and `1234-567890-123456` are removed too. A last check refuses to send the request if a known secret is still in the text. The demo does not store a full account number, an Aadhaar, or an EPIC at all.
+7. **Nothing sensitive in the prompt.** Before a request is built, the text is normalised and then scanned. Bangla digits are folded to ASCII. Zero-width characters (U+200B, U+200C, U+200D, U+FEFF) are removed. A space, hyphen, en dash, em dash, dot, or slash that sits inside a number is ignored, and so is a separator between a 2- or 3-letter prefix and the digits. A space between two real dates, such as 30-11-2026 and 01-12-2026, is left in place so those dates are not glued together. After that, these shapes are removed: a run of 9 to 18 digits (Aadhaar, account numbers, and similar), a phone of 10 to 15 digits with an optional leading +, an EPIC of 3 letters and 7 digits in any case (`wbx1234567`, `WBX 1234567`), and a 2-letter id of the form `WB/12/123/456789`. A 3-digit serial with a financial year, such as `001/2026-27`, is left as it is. This also hides some ordinary long numbers. It is not a claim that every possible id format is caught. A last check refuses to send the request if one of these shapes is still present. The demo does not store a full account number, an Aadhaar, or an EPIC at all.
 
 Set `AI_ENABLED=false`, or leave `LLM_API_KEY` empty, and every one of these screens still works.
 
@@ -181,16 +181,17 @@ pnpm dev
 
 `pnpm db:migrate` and `pnpm db:seed` build `@rupashree/shared` first, so a clean checkout does not need a separate build before them. The API is on port 4000 and the web app on port 3000. `pnpm dev` builds the shared package first as well.
 
-If you do not want Docker, any local Postgres 16 with a superuser `rupashree` / `rupashree` and a database of the same name will do. Create it, then run migrate and seed. Skip `REDIS_URL` if you have no Redis.
+If you do not want Docker, create a Postgres 16 database and a superuser yourself. Put that password in `POSTGRES_PASSWORD` and in `DATABASE_ADMIN_URL`. Pick a different password for `APP_DB_PASSWORD` and use it in `DATABASE_URL`. Migrate creates the `rupashree_app` login with `APP_DB_PASSWORD` when that variable is set. It does not invent a password, and it does not change an existing login when the variable is absent. Skip `REDIS_URL` if you have no Redis.
 
 `.env`:
 
 ```
-DATABASE_URL=postgres://rupashree_app:rupashree@localhost:5432/rupashree
-DATABASE_ADMIN_URL=postgres://rupashree:rupashree@localhost:5432/rupashree
+POSTGRES_PASSWORD=<password for the postgres superuser>
+APP_DB_PASSWORD=<password for rupashree_app>
+DATABASE_URL=postgres://rupashree_app:<app password>@localhost:5432/rupashree
+DATABASE_ADMIN_URL=postgres://rupashree:<postgres password>@localhost:5432/rupashree
 REDIS_URL=redis://localhost:6379
-JWT_SECRET=put-a-long-random-string-here
-APP_DB_PASSWORD=rupashree
+JWT_SECRET=<at least 32 random characters>
 LLM_BASE_URL=https://api.openai.com/v1
 LLM_API_KEY=
 LLM_MODEL=gpt-4o-mini
@@ -201,7 +202,7 @@ NEXT_PUBLIC_API_URL=http://localhost:4000
 
 `NEXT_PUBLIC_API_URL` is read when the web app is built. For `pnpm dev`, the Next config loads the root `.env`.
 
-`APP_DB_PASSWORD` is the password migrate sets on the `rupashree_app` login. It has to match the password inside `DATABASE_URL`. In production the API exits on startup if `JWT_SECRET` is missing or still a placeholder (`change-me`, or the sample string in `.env.example`).
+In production the API exits on startup unless `JWT_SECRET` is at least 32 characters and is not a sample (`change-me`, `change-me-to-a-long-random-string`, or `put-a-long-random-string-here`). Production also requires `APP_DB_PASSWORD`. Docker Compose reads `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` from the environment and does not fill them in.
 
 Tests:
 
@@ -213,7 +214,7 @@ pnpm test:e2e      # one mobile, Bangla pass through the UI
 
 `pnpm test` needs the database from the steps above. It wipes that database and loads the seed again, then adds its own files, so do not run it against a database you want to keep. It covers the state machine (every allowed and forbidden transition, including the wrong role), eligibility and the deadline rules, the Bangla script guard and the evidence check (including Devanagari, an English sentence, and a quote that is not in the notes), and an API pass through return, reject, and sanction, plus block isolation, the append-only history, and a suggestion that does not contain the bank number and does not change the state.
 
-The UI test logs in as all three people, on a 390×844 viewport, and takes a file from receipt to sanction. It also checks that an application number on the page is still in Latin digits.
+The UI test logs in as all three people, on a 390×844 viewport, and takes a file from receipt to sanction. It also checks that an application number on the page is still in Latin digits. It does not overwrite `docs/screenshots` unless you set `SAVE_SCREENSHOTS=1`. A second UI test checks that an expired login keeps a queued enquiry and sends it after the same person signs in again.
 
 All seed data is fictional. No real applicant data is used.
 

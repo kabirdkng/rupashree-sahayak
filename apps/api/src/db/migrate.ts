@@ -21,17 +21,21 @@ export async function migrate(): Promise<void> {
   const pool = makePool(connectionString);
   const client = await pool.connect();
   try {
-    const appPassword = (process.env.APP_DB_PASSWORD ?? 'rupashree').replace(/'/g, "''");
-    await client.query(`
-      DO $$
-      BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rupashree_app') THEN
-          CREATE ROLE rupashree_app LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOBYPASSRLS;
-        ELSE
-          ALTER ROLE rupashree_app WITH LOGIN PASSWORD '${appPassword}';
-        END IF;
-      END $$;
-    `);
+    const appPassword = process.env.APP_DB_PASSWORD;
+    if (process.env.NODE_ENV === 'production' && !appPassword) {
+      throw new Error('APP_DB_PASSWORD is required in production');
+    }
+    const existing = await client.query(`SELECT 1 FROM pg_roles WHERE rolname = 'rupashree_app'`);
+    if (!appPassword) {
+      if (!existing.rowCount) throw new Error('APP_DB_PASSWORD is required to create the rupashree_app login');
+    } else {
+      const literal = appPassword.replace(/'/g, "''");
+      if (existing.rowCount) {
+        await client.query(`ALTER ROLE rupashree_app WITH LOGIN PASSWORD '${literal}'`);
+      } else {
+        await client.query(`CREATE ROLE rupashree_app LOGIN PASSWORD '${literal}' NOSUPERUSER NOBYPASSRLS`);
+      }
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (!/permission denied|must be superuser/i.test(message)) throw error;

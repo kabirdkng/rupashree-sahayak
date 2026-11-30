@@ -73,22 +73,100 @@ export function redactForModel<T>(value: T, extraSecrets: string[] = []): T {
 }
 
 const BENGALI_DIGITS = '০১২৩৪৫৬৭৮৯';
+const ZERO_WIDTH = new Set(['\u200B', '\u200C', '\u200D', '\uFEFF']);
 
-/** Fold Bangla digits to ASCII and drop spaces or dashes that sit inside a number, keeping a map back to the original text. */
+function isDigitChar(ch: string): boolean {
+  return (ch >= '0' && ch <= '9') || BENGALI_DIGITS.includes(ch);
+}
+
+function digitValue(ch: string): string {
+  const bangla = BENGALI_DIGITS.indexOf(ch);
+  return bangla >= 0 ? String(bangla) : ch;
+}
+
+function isPunctuationSeparator(ch: string): boolean {
+  return ch === '-' || ch === '.' || ch === '/' || ch === '\u2013' || ch === '\u2014';
+}
+
+function isSeparator(ch: string): boolean {
+  return /\s/.test(ch) || isPunctuationSeparator(ch);
+}
+
+function looksLikeDate(digits: string): boolean {
+  if (digits.length !== 8) return false;
+  const ymd = { y: Number(digits.slice(0, 4)), m: Number(digits.slice(4, 6)), d: Number(digits.slice(6, 8)) };
+  const dmy = { y: Number(digits.slice(4, 8)), m: Number(digits.slice(2, 4)), d: Number(digits.slice(0, 2)) };
+  return isRealDate(ymd) || isRealDate(dmy);
+}
+
+function isRealDate(parts: { y: number; m: number; d: number }): boolean {
+  if (parts.y < 1900 || parts.y > 2100 || parts.m < 1 || parts.m > 12 || parts.d < 1 || parts.d > 31) return false;
+  const date = new Date(Date.UTC(parts.y, parts.m - 1, parts.d));
+  return date.getUTCFullYear() === parts.y && date.getUTCMonth() === parts.m - 1 && date.getUTCDate() === parts.d;
+}
+
+function trailingRun(normalized: string, kind: 'digit' | 'letter'): string {
+  let run = '';
+  for (let index = normalized.length - 1; index >= 0; index -= 1) {
+    const ch = normalized[index];
+    const ok = kind === 'digit' ? ch >= '0' && ch <= '9' : ch >= 'A' && ch <= 'Z';
+    if (!ok) break;
+    run = ch + run;
+  }
+  return run;
+}
+
+function nextSignificant(text: string, start: number): number {
+  let index = start;
+  while (index < text.length && ZERO_WIDTH.has(text[index])) index += 1;
+  return index;
+}
+
+/** Digits of the next token, ignoring dots, slashes, and dashes inside it. Stops at a space or a letter. */
+function followingDigitToken(text: string, start: number): string {
+  let index = start;
+  let digits = '';
+  while (index < text.length) {
+    const ch = text[index];
+    if (ZERO_WIDTH.has(ch)) {
+      index += 1;
+      continue;
+    }
+    if (isDigitChar(ch)) {
+      digits += digitValue(ch);
+      index += 1;
+      continue;
+    }
+    if (isPunctuationSeparator(ch)) {
+      const after = nextSignificant(text, index + 1);
+      if (after < text.length && isDigitChar(text[after])) {
+        index = after;
+        continue;
+      }
+    }
+    break;
+  }
+  return digits;
+}
+
+/**
+ * Fold Bangla digits, drop zero-width characters, and drop separators that sit inside an ID.
+ * A space between two real dates is kept, so 30-11-2026 and 01-12-2026 are not glued into one number.
+ */
 function normaliseNumbers(text: string): { normalized: string; starts: number[] } {
   let normalized = '';
   const starts: number[] = [];
   for (let index = 0; index < text.length; index += 1) {
     const ch = text[index];
-    const bangla = BENGALI_DIGITS.indexOf(ch);
-    if (bangla >= 0) {
+    if (ZERO_WIDTH.has(ch)) continue;
+    if (isDigitChar(ch)) {
       starts.push(index);
-      normalized += String(bangla);
+      normalized += digitValue(ch);
       continue;
     }
-    if (ch >= '0' && ch <= '9') {
+    if (/[A-Za-z]/.test(ch)) {
       starts.push(index);
-      normalized += ch;
+      normalized += ch.toUpperCase();
       continue;
     }
     if (ch === '+') {
@@ -96,14 +174,15 @@ function normaliseNumbers(text: string): { normalized: string; starts: number[] 
       normalized += ch;
       continue;
     }
-    if (/[\s-]/.test(ch)) {
-      const prev = normalized.at(-1);
-      let nextIndex = index + 1;
-      while (nextIndex < text.length && /[\s-]/.test(text[nextIndex])) nextIndex += 1;
-      const next = text[nextIndex];
-      const prevIsNumber = prev === '+' || (prev != null && prev >= '0' && prev <= '9');
-      const nextIsDigit = next != null && (BENGALI_DIGITS.includes(next) || (next >= '0' && next <= '9'));
-      if (prevIsNumber && nextIsDigit) continue;
+    if (isSeparator(ch)) {
+      const next = nextSignificant(text, index + 1);
+      const nextChar = text[next];
+      const leftDigits = trailingRun(normalized, 'digit');
+      const leftLetters = trailingRun(normalized, 'letter');
+      const joinsDigits = leftDigits.length > 0 && nextChar != null && isDigitChar(nextChar);
+      const joinsIdPrefix = (leftLetters.length === 2 || leftLetters.length === 3) && nextChar != null && isDigitChar(nextChar);
+      const twoDates = /\s/.test(ch) && looksLikeDate(leftDigits) && looksLikeDate(followingDigitToken(text, next));
+      if ((joinsDigits && !twoDates) || joinsIdPrefix) continue;
     }
     starts.push(index);
     normalized += ch;
@@ -111,9 +190,16 @@ function normaliseNumbers(text: string): { normalized: string; starts: number[] 
   return { normalized, starts };
 }
 
-const SECRET_PATTERNS = [/\b[A-Z]{3}\d{7}\b/g, /\+\d{10,15}\b/g, /\b\d{9,18}\b/g];
+const SECRET_PATTERNS = [
+  /(?<![A-Z0-9])\+[0-9]{10,15}(?![0-9])/g,
+  /(?<![A-Z0-9])[A-Z]{3}[0-9]{7}(?![A-Z0-9])/g,
+  /(?<![A-Z0-9])[A-Z]{2}[0-9]{10,14}(?![A-Z0-9])/g,
+  /(?<![A-Z0-9])[0-9]{9,18}(?![A-Z0-9])/g,
+];
 
-/** Replace Aadhaar, EPIC, account, and phone numbers, including spaced, dashed, and Bangla-digit forms. */
+const APPLICATION_NUMBER = /^\d{3}\s*\/\s*\d{4}\s*-\s*\d{2}$/;
+
+/** Replace Aadhaar, EPIC, account, phone, and WB-style IDs after the normalisation above. */
 export function redactSensitiveNumbers(text: string): string {
   const { normalized, starts } = normaliseNumbers(text);
   const spans: Array<[number, number]> = [];
@@ -123,6 +209,8 @@ export function redactSensitiveNumbers(text: string): string {
       const to = from + match[0].length;
       const originalFrom = starts[from];
       const originalTo = starts[to - 1] + 1;
+      const original = text.slice(originalFrom, originalTo);
+      if (APPLICATION_NUMBER.test(original)) continue;
       spans.push([originalFrom, originalTo]);
     }
   }

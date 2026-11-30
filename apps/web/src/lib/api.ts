@@ -1,3 +1,4 @@
+import { SIGN_IN_AGAIN_NOTE, outboxAction } from './outbox-policy';
 import { loadSession } from './session';
 
 export class ApiError extends Error {
@@ -10,10 +11,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Network drops and server errors are worth retrying. A 4xx will not succeed on the next try. */
+/** Keep the queued report on 401, and retry network and server failures. */
 export function shouldKeepInOutbox(error: unknown): boolean {
-  if (error instanceof ApiError) return error.status >= 500;
-  return error instanceof Error && error.message.includes('নেটওয়ার্ক');
+  const status = error instanceof ApiError ? error.status : undefined;
+  const message = error instanceof Error ? error.message : '';
+  const action = outboxAction(status, message);
+  return action === 'keep' || action === 'retry';
 }
 
 export function apiBase(): string {
@@ -36,11 +39,12 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   } catch {
     throw new Error('নেটওয়ার্ক নেই। একটু পরে আবার চেষ্টা করুন।');
   }
+  const payload = (await response.json().catch(() => ({}))) as { messageBn?: string; message?: string };
   if (response.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth/login')) {
+    window.sessionStorage.setItem('rupashree.outboxNote', SIGN_IN_AGAIN_NOTE);
     window.localStorage.removeItem('rupashree.session');
     window.location.href = '/login';
   }
-  const payload = (await response.json().catch(() => ({}))) as { messageBn?: string; message?: string };
   if (!response.ok) throw new ApiError(response.status, payload.messageBn || payload.message || 'কাজটা হয়নি।');
   return payload as T;
 }

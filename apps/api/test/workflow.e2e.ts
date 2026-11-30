@@ -288,7 +288,14 @@ describe('AI suggestions stay out of the decision', () => {
       .set('Authorization', `Bearer ${receiver}`)
       .send({
         kind: 'ENQUIRY_STRUCTURE',
-        notes: 'আধার 1234 5678 9012 এবং ১২৩৪৫৬৭৮৯০১২। ফোন +91 98300 12345। অ্যাকাউন্ট 1234-567890-123456।',
+        notes: [
+          'আধার 1234 5678 9012 এবং 1234.5678.9012 এবং ১২৩৪.৫৬৭৮.৯০১২।',
+          'ফোন +91 98300 12345 এবং 98300.12345।',
+          'অ্যাকাউন্ট 1234-567890-123456 এবং 1234.567890.123456 এবং 1234\u20135678\u20139012।',
+          'ভোটার wbx1234567 এবং WBX 1234567।',
+          'পরিচয় WB/12/123/456789।',
+          'লুকানো 12\u200B34\u200C56\u200D789012\uFEFF।',
+        ].join(' '),
       });
     expect(suggestion.status).toBe(200);
     const pool = makePool(process.env.DATABASE_ADMIN_URL as string);
@@ -299,13 +306,23 @@ describe('AI suggestions stay out of the decision', () => {
     const payload = stored.rows[0].payload as string;
     for (const secret of [
       '1234 5678 9012',
+      '1234.5678.9012',
       '123456789012',
-      '১২৩৪৫৬৭৮৯০১২',
+      '১২৩৪.৫৬৭৮.৯০১২',
       '+91 98300 12345',
+      '98300.12345',
       '9830012345',
       '919830012345',
       '1234-567890-123456',
+      '1234.567890.123456',
       '1234567890123456',
+      '1234\u20135678\u20139012',
+      'wbx1234567',
+      'WBX 1234567',
+      'WBX1234567',
+      'WB/12/123/456789',
+      'WB12123456789',
+      '12\u200B34',
     ]) {
       expect(payload).not.toContain(secret);
     }

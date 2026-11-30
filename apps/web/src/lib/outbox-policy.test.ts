@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { claimOutboxItems, outboxAction } from './outbox-policy';
+
+describe('outbox after a failed submit', () => {
+  it('keeps the report when the token has expired', () => {
+    expect(outboxAction(401, 'আবার ঢুকতে হবে।')).toBe('keep');
+  });
+
+  it('retries a dropped network and a server error', () => {
+    expect(outboxAction(undefined, 'নেটওয়ার্ক নেই।')).toBe('retry');
+    expect(outboxAction(503, 'সার্ভার')).toBe('retry');
+  });
+
+  it('drops a rejection that will not succeed later', () => {
+    expect(outboxAction(400, 'তথ্যটা ঠিক নয়।')).toBe('drop');
+  });
+});
+
+describe('outbox items saved before they were tagged with a user', () => {
+  const legacy = { id: 'old', applicationId: 'app-1', body: { version: 1 } };
+
+  it('gives an untagged report to the person who signs in', () => {
+    expect(claimOutboxItems([legacy], 'officer-1')).toEqual([{ ...legacy, userId: 'officer-1' }]);
+  });
+
+  it('does not hand another person\'s report over', () => {
+    const theirs = { ...legacy, userId: 'officer-2' };
+    expect(claimOutboxItems([theirs], 'officer-1')).toEqual([]);
+    expect(claimOutboxItems([theirs], 'officer-2')).toEqual([theirs]);
+  });
+});

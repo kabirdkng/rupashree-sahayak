@@ -34,6 +34,7 @@ jobs:
     env:
       DATABASE_URL: postgres://rupashree_app:rupashree@localhost:5432/rupashree
       DATABASE_ADMIN_URL: postgres://rupashree:rupashree@localhost:5432/rupashree
+      APP_DB_PASSWORD: rupashree
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-test-secret
       AI_ENABLED: 'false'

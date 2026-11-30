@@ -1,20 +1,15 @@
+import { claimOutboxItems, type StoredOutboxItem } from './outbox-policy';
 import type { EnquiryDraft } from './types';
 
-export type OutboxItem = {
-  id: string;
-  userId: string;
-  applicationId: string;
-  body: Record<string, unknown>;
-};
+export type OutboxItem = StoredOutboxItem & { userId: string };
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('rupashree', 2);
+    const request = indexedDB.open('rupashree', 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts');
       if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox');
-      else request.transaction?.objectStore('outbox').clear();
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -51,8 +46,18 @@ export async function enqueueOutbox(item: OutboxItem): Promise<void> {
 
 export async function listOutbox(userId: string): Promise<OutboxItem[]> {
   const db = await openDb();
-  const rows = await requestToPromise(db.transaction('outbox').objectStore('outbox').getAll());
-  return ((rows as OutboxItem[]) ?? []).filter((item) => item.userId === userId);
+  const rows = ((await requestToPromise(db.transaction('outbox').objectStore('outbox').getAll())) ?? []) as StoredOutboxItem[];
+  const visible = claimOutboxItems(rows, userId);
+  const claimed = visible.filter((item) => !rows.some((row) => row.id === item.id && row.userId === userId));
+  if (claimed.length) {
+    const tx = db.transaction('outbox', 'readwrite');
+    for (const item of claimed) tx.objectStore('outbox').put(item, item.id);
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  return visible;
 }
 
 export async function removeOutbox(id: string): Promise<void> {

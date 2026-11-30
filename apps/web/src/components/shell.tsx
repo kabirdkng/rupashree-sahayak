@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ROLE_LABELS } from '@rupashree/shared';
-import { api, shouldKeepInOutbox } from '@/lib/api';
+import { ApiError, api, shouldKeepInOutbox } from '@/lib/api';
+import { SIGN_IN_AGAIN_NOTE } from '@/lib/outbox-policy';
 import { listOutbox, removeOutbox } from '@/lib/offline';
 import { clearSession } from '@/lib/session';
 import type { Session } from '@/lib/types';
@@ -21,6 +22,10 @@ export function Shell({ session, children }: { session: Session; children: React
             await api(`/applications/${item.applicationId}/enquiry`, { method: 'POST', body: item.body });
             await removeOutbox(item.id);
           } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+              setOutboxNote(SIGN_IN_AGAIN_NOTE);
+              break;
+            }
             if (shouldKeepInOutbox(error)) break;
             await removeOutbox(item.id);
             failed.push(error instanceof Error ? error.message : 'জমা হয়নি।');

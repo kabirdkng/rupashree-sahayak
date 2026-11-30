@@ -2,18 +2,9 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { loadEnv } from './env';
+import { assertRuntimeConfig } from './runtime-config';
 
 loadEnv();
-
-const PLACEHOLDER_SECRETS = new Set(['', 'change-me', 'change-me-to-a-long-random-string']);
-
-export function assertRuntimeConfig(): void {
-  if (process.env.NODE_ENV !== 'production') return;
-  const secret = process.env.JWT_SECRET ?? '';
-  if (PLACEHOLDER_SECRETS.has(secret)) {
-    throw new Error('JWT_SECRET must be set to a unique value before running in production');
-  }
-}
 
 async function bootstrap() {
   assertRuntimeConfig();

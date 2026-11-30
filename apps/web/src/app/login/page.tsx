@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { saveSession } from '@/lib/session';
 import type { Session } from '@/lib/types';
@@ -11,7 +11,15 @@ export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const saved = window.sessionStorage.getItem('rupashree.outboxNote');
+    if (!saved) return;
+    setNotice(saved);
+    window.sessionStorage.removeItem('rupashree.outboxNote');
+  }, []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -32,6 +40,7 @@ export default function LoginPage() {
       <form className="card login-card" onSubmit={(event) => void submit(event)}>
         <h1 style={{ marginTop: 0 }}>রূপশ্রী সহায়ক</h1>
         <p>হরিণঘাটা ব্লক · আবেদন যাচাই, এনকোয়ারি, অনুমোদন</p>
+        {notice && <div className="banner">{notice}</div>}
         {error && <div className="banner bad">{error}</div>}
         <label className="field">
           <span>ব্যবহারকারীর নাম</span>

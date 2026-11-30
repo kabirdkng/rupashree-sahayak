@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { authoredRejectionLetter, authoredReturnSlip, blankEnquiryPoints } from './copy';
-import { assertNoSecrets, bengaliScriptGuard, quoteAppearsInNotes, redactForModel } from './guards';
+import { assertNoSecrets, bengaliScriptGuard, quoteAppearsInNotes, redactForModel, redactSensitiveNumbers } from './guards';
 import { guardCaseSummary, guardEnquiryStructure, guardRejectionLetter, guardReturnSlip } from './schemas';
 
 const notes = 'প্রতিবেশী বললেন মেয়েটির আগে বিয়ে হয়নি। বাড়িতে গিয়ে দেখলাম সে অবিবাহিত। আয়ের কথা বললেন বছরে আশি হাজার।';
@@ -141,5 +141,41 @@ describe('what is sent to the model', () => {
     expect(payload).not.toContain('1234-567890-123456');
     expect(payload).not.toContain('1234567890123456');
     expect(() => assertNoSecrets(payload, [])).not.toThrow();
+  });
+
+  it.each([
+    ['dots in an Aadhaar', '1234.5678.9012', '123456789012'],
+    ['dots in a phone', '98300.12345', '9830012345'],
+    ['dots in an account', '1234.567890.123456', '1234567890123456'],
+    ['a lowercase voter id', 'wbx1234567', 'WBX1234567'],
+    ['a spaced voter id', 'WBX 1234567', 'WBX1234567'],
+    ['en dashes', '1234\u20135678\u20139012', '123456789012'],
+    ['Bangla digits with dots', '১২৩৪.৫৬৭৮.৯০১২', '123456789012'],
+    ['slashes', '1234/5678/9012', '123456789012'],
+    ['a WB-style id', 'WB/12/123/456789', 'WB12123456789'],
+  ])('redacts %s', (_label, raw, compact) => {
+    const payload = JSON.stringify(redactForModel({ notes: `নম্বর ${raw} আছে।` }));
+    expect(payload).not.toContain(raw);
+    expect(payload).not.toContain(compact);
+    expect(() => assertNoSecrets(payload, [])).not.toThrow();
+  });
+
+  it('redacts numbers split by zero-width characters', () => {
+    const raw = `1234\u200B5678\u200C9012\u200D\uFEFF`;
+    const payload = JSON.stringify(redactForModel({ notes: raw }));
+    expect(payload).not.toContain('123456789012');
+    expect(payload).not.toContain('\u200B');
+    expect(() => assertNoSecrets(`আধার ${raw}`, [])).toThrow(/personal number/);
+  });
+
+  it('does not glue two dates into one number', () => {
+    const text = 'কাগজ 30-11-2026 01-12-2026 তারিখের।';
+    const redacted = redactSensitiveNumbers(text);
+    expect(redacted).toContain('30-11-2026');
+    expect(redacted).toContain('01-12-2026');
+  });
+
+  it('leaves an application number in place', () => {
+    expect(redactSensitiveNumbers('আবেদন 001/2026-27 জমা।')).toContain('001/2026-27');
   });
 });
