@@ -3,7 +3,11 @@ node_modules
 **/.next
 **/dist
 .git
-.env
+**/.env
+**/.env.*
+!**/.env.example
+.vercel
+*.log
 playwright-report
 test-results
 coverage

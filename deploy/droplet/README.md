@@ -129,7 +129,7 @@ Fill, at minimum:
 - `JWT_SECRET`: 32+ random characters. Sample strings from the repo are refused.
 - `WEB_ORIGIN`: the exact Vercel production origin, e.g. `https://rupashree-sahayak.vercel.app`.
   No trailing slash, no `*`.
-- Keep `AI_ENABLED=false` and `REDIS_URL=` for the pilot.
+- For this demo, set `AI_ENABLED=true` and a model key. Use `REDIS_URL=redis://redis:6379/1` with `AI_QUEUE=redis`, or leave `REDIS_URL` empty to run jobs inline.
 
 `/opt/rupashree/webhook.env` — read only by `rupashree-webhook.service`:
 
