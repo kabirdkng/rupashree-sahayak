@@ -523,6 +523,13 @@ with the proxy. Put it at `/_csp-report` (or exclude it from the rewrite) and up
 6. Monitor reports; add a regression test that fails if `unsafe-inline` or `unsafe-eval`
    appears in the production policy.
 
+**Current state:** PR 5 (`pr/security-headers`) ships
+`Content-Security-Policy-Report-Only` from `apps/web/next.config.ts` using the core
+directives above, but it keeps `'unsafe-inline'` in `script-src` and `style-src` and
+`'unsafe-eval'` in `script-src` so the current Next runtime keeps working. The policy is
+report-only: it blocks nothing, and reports go to `POST /csp-report`. Enforcing the
+policy, adding the nonce middleware, and removing inline styles are PR 6 (`pr/csp-strict`).
+
 ### 5.6 CSP test commands
 
 ```bash
