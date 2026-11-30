@@ -25,47 +25,5 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgres://rupashree_app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-rupashree}
-      DATABASE_ADMIN_URL: postgres://${POSTGRES_USER:-rupashree}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-rupashree}
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      # Local one-box path: keep the HTTP origin usable. Production (the droplet) is strict.
-      NODE_ENV: development
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
-      AI_ENABLED: ${AI_ENABLED:-true}
-      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
-      PORT: 4000
-    ports:
-      - '4000:4000'
-    command: sh -c "node apps/api/dist/db/migrate.js && node apps/api/dist/main.js"
-
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        # The Next server proxies /api to the API service on the compose network.
-        NEXT_PUBLIC_API_URL: http://api:4000
-    depends_on:
-      - api
-    ports:
-      - '3000:3000'
-    environment:
-      NEXT_PUBLIC_API_URL: http://api:4000
-
 volumes:
   pgdata:
