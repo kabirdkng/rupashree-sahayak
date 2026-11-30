@@ -30,16 +30,6 @@ export default tseslint.config(
     },
   },
   {
-    files: ['docs/release/**/*.cjs'],
-    languageOptions: {
-      sourceType: 'commonjs',
-      globals: {
-        module: 'readonly',
-        localStorage: 'readonly',
-      },
-    },
-  },
-  {
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',

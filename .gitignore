@@ -1,17 +1,21 @@
+# dependencies and build output
 node_modules
 dist
 .next
-.env
-.env.local
-.vercel
-docker-compose.override.yml
+tsconfig.tsbuildinfo
+
+# tests and reports
 coverage
 playwright-report
 test-results
 blob-report
 *.log
-.DS_Store
-tsconfig.tsbuildinfo
-apps/*/.env
-apps/*/.env.local
+
+# local environment and deployment state
+.env*
+!.env.example
 .vercel
+docker-compose.override.yml
+
+# editor and OS files
+.DS_Store

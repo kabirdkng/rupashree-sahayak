@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 // The nonce is read from the per-request CSP header set in `src/middleware.ts`. A
 // prerendered page would be cached once and serve inline scripts without a nonce, so
 // every route renders per request. This also keeps personalised HTML out of a shared
-// cache. The tradeoff is accepted in docs/release/LCP_CSP_100_LIGHTHOUSE.md (5.2).
+// cache. The cost of per-request rendering is accepted to keep the CSP nonce real.
 export const dynamic = 'force-dynamic';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

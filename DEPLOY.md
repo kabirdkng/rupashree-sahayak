@@ -96,11 +96,10 @@ On Vercel, set the project to this repo. Root Directory `apps/web`, install comm
 `cd ../.. && pnpm install --frozen-lockfile`, build command
 `cd ../.. && pnpm vercel-build`.
 
-This repo now ships `apps/web/vercel.json` and a Vercel project with Root Directory
+This repo ships `apps/web/vercel.json` and a Vercel project with Root Directory
 `apps/web`, Node 22, and the build gate `pnpm vercel-build` (lint + typecheck + shared/web
-unit tests + Next build). The connected Git integration creates preview builds for PRs.
-Production is disabled until the API is hosted and `NEXT_PUBLIC_API_URL` is set to the real
-HTTPS origin. See [docs/release/VERCEL_CI.md](docs/release/VERCEL_CI.md).
+unit tests + Next build). Set `NEXT_PUBLIC_API_URL` to the real HTTPS API origin before the
+production build.
 
 Output is the Next.js default. If Vercel asks for the root, keep it at the repository root so the shared package is visible. Set `NEXT_PUBLIC_API_URL` in the Vercel project before the first build. Changing it later means building again.
 

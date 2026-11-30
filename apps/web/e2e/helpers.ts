@@ -4,7 +4,7 @@ import { DOCUMENT_ITEMS, ENQUIRY_POINTS, addDaysISO, todayISO } from '@rupashree
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-/** Seed logins. Demo data only; see docs/release/EDGE_CASE_TEST_CHECKLIST.md. */
+/** Seed logins. Demo data only. */
 export const USERS = {
   receiver: { username: 'receiver', password: 'Receive#2026' },
   enquiry: { username: 'enquiry', password: 'Enquiry#2026' },

@@ -18,7 +18,33 @@ Built by Kabir Hossain for the Kenpath Technologies take-home (Full Stack AI Eng
 
 - **Screenshots:** [overview](docs/screenshots/overview.png) · [enquiry, with the suggestion](docs/screenshots/enquiry.png) · [BDO decision](docs/screenshots/sanction.png) · [history](docs/screenshots/history.png)
 
-**What is in this version, and what is not.** A worker can see the queue, move a file through scrutiny, field enquiry, and sanction, and read the history. The three writing tasks (return slip, enquiry checklist, case summary and rejection letter) ask a model when a key is set, and show hand-written Bangla when it is not. The app is usable with no key at all. There is a small metrics page. There is no voice note, no photo upload, no SMS, and no payment into a bank. The enquiry form keeps a draft on the phone and will retry a submit that failed because the network dropped. It is not a full offline app: the page has to have been opened once. Deploy notes are in [DEPLOY.md](DEPLOY.md). The live URL above is still a placeholder.
+### The five-minute test path
+
+1. Sign in as `receiver`. The home screen is the pending queue, sorted by the payment deadline (marriage date minus five days). Open **মৌসুমী বিশ্বাস**.
+2. Untick one document so a hard check fails. Tap **খসড়া চাই** to draft the Bangla return slip, edit it, then **আবেদন গ্রহণ করুন** (with a written reason) or **ফেরত দিন**.
+3. On an accepted file, choose the enquiry officer and tap **এনকোয়ারিতে পাঠান**.
+4. Sign out and sign in as `enquiry`. Open **ছবি রানী**, type a few lines of field notes, tap **নোট থেকে খসড়া বানান**, confirm every Yes/No yourself, fill five witnesses, and submit.
+5. Sign in as `bdo`. Open **রেবা মজুমদার**, ask for a shorter summary, then **অনুমোদন করুন**, **নামঞ্জুর করুন**, or **এনকোয়ারিতে ফেরত**. The flags are rule output, not model output.
+6. Open **ইতিহাস** on the file and **হিসাব** in the header: append-only timeline, on-time payment rate, step medians, backlog, and AI keep/edit/ignore counts.
+
+The AI buttons use the hosted model key. If the model is off, times out, or fails a guard, the authored Bangla copy appears instead and the same buttons still work.
+
+### How this maps to the assignment
+
+| What was asked | Where it is answered |
+|---|---|
+| A service I know, and how it runs on the ground | §1 and §2: Rupashree Prakalpa, sourced from the scheme guidelines and the Enquiry & Sanction Form |
+| An overview of pending work, attention first | §3: the queue is sorted by the real payment deadline, not arrival date |
+| Move each application through at least three steps | §3: scrutiny → field enquiry → sanction → payment; nine states with explicit transitions |
+| AI help at each step, worker decides | §4: return slip, enquiry checklist, case summary and rejection letter |
+| Approve, reject or return, final call with the worker | §3: decision endpoints, role checks, and no write path from `ai_suggestions` to a state |
+| A clear history | §3: append-only timeline with notes, letters, and draft outcomes |
+| How impact would be measured | §5: on-time payment share first, plus step medians, backlog, returns, and draft keep/edit/ignore |
+| Design in the local language | §6: Bangla-first, Bangla numerals, mobile at 390×844, 48px targets |
+| Main technical decisions | §7 |
+| How to run it locally | §8 and [DEPLOY.md](DEPLOY.md) |
+
+**What is in this version, and what is not.** A worker can see the queue, move a file through scrutiny, field enquiry, and sanction, and read the history. The three writing tasks (return slip, enquiry checklist, case summary and rejection letter) ask a model when a key is set, and show hand-written Bangla when it is not. The app is usable with no key at all. There is a small metrics page. There is no voice note, no photo upload, no SMS, and no payment into a bank. The enquiry form keeps a draft on the phone and will retry a submit that failed because the network dropped. It is not a full offline app: the page has to have been opened once. Deploy notes are in [DEPLOY.md](DEPLOY.md).
 
 ## 1. The problem I picked, and who it affects
 
@@ -180,7 +206,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-`pnpm run doctor` is read-only and tells you exactly what is missing before you start. `pnpm dev` starts Postgres and Redis if they are not running, builds `@rupashree/shared` once, then runs the shared watcher, the API, and the web app. It does not migrate or seed on its own. Ports come from `.env` (`WEB_PORT`, `API_PORT`, `POSTGRES_PORT`, `REDIS_PORT`). The full harness, including git hooks and CI parity, is in [docs/LOCAL_HARNESS.md](docs/LOCAL_HARNESS.md).
+`pnpm run doctor` is read-only and tells you exactly what is missing before you start. `pnpm dev` starts Postgres and Redis if they are not running, builds `@rupashree/shared` once, then runs the shared watcher, the API, and the web app. It does not migrate or seed on its own. Ports come from `.env` (`WEB_PORT`, `API_PORT`, `POSTGRES_PORT`, `REDIS_PORT`).
 
 The API is on port 4000 and the web app on port 3000 by default. `pnpm db:migrate` and `pnpm db:seed` build `@rupashree/shared` first, so a clean checkout does not need a separate build before them.
 
