@@ -4,8 +4,9 @@ A Bangla-first workflow tool for the block-level staff who process **Rupashree P
 
 Built by Kabir Hossain for the Kenpath Technologies take-home (Full Stack AI Engineer).
 
-- **Live app:** [LIVE_URL]
+- **Live app:** https://rupashree-sahayak.vercel.app
 - **Repo:** https://github.com/kabirdkng/rupashree-sahayak
+- **Live API health:** https://kompact.app/rupashree-api/health (the browser calls it through the web origin's `/api` proxy)
 - **Test logins** (seeded, fake data only, Haringhata block):
 
   | Role | Username | Password |

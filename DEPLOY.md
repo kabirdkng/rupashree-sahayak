@@ -4,12 +4,31 @@ The app is two processes and a Postgres database. Redis is optional. A model key
 
 Do this on a private machine first if you can. The seed passwords are for a demo, and the data is fake. Change `JWT_SECRET` before anyone else can open it. Do not point this at real applicant data.
 
+## The deployed demo
+
+| Piece | Host | Notes |
+|---|---|---|
+| Web | Vercel, `https://rupashree-sahayak.vercel.app` | Next.js App Router; browser calls `/api/*` on this origin |
+| API | Existing DigitalOcean droplet, `https://kompact.app/rupashree-api` | NestJS container, path-only Caddy route, no new domain |
+| Database | Neon Postgres | API connects as the restricted `rupashree_app` role; owner runs migrations |
+| Redis | none | Unset `REDIS_URL`, so AI jobs run inline |
+| Model | OpenAI-compatible | `AI_ENABLED=true` in the demo; the key stays in the droplet env file |
+
+The browser never talks to the API host directly. Next rewrites `/api/:path*` to the API, so the `rupashree_session` cookie stays same-site and CSP stays `connect-src 'self'`. `WEB_ORIGIN` on the API must include the Vercel production origin exactly, or cookie-authenticated writes get a 403.
+
+Health checks:
+
+```bash
+curl -fsS https://kompact.app/rupashree-api/health
+curl -fsS https://kompact.app/rupashree-api/ready
+```
+
 ## What you need accounts for
 
 - **Postgres.** Neon has a free database, and you can create the second login the app expects. Any Postgres 16 works.
-- **The API.** Render, Railway, or Fly. A small web service is enough. The container in the root `Dockerfile` is this service.
+- **The API.** A small container host. The demo uses an existing DigitalOcean droplet; Render, Railway, or Fly work too. The container in the root `Dockerfile` is this service.
 - **The web app.** Vercel is the easy one. It builds the Next.js app.
-- **Optional Redis.** Upstash or the Redis that comes with Render. If you skip it, set nothing for `REDIS_URL`. Jobs then run inside the API process.
+- **Optional Redis.** Upstash or the Redis that comes with the API host. If you skip it, set nothing for `REDIS_URL`. Jobs then run inside the API process.
 - **Optional model.** Any OpenAI-compatible chat endpoint. Leave `LLM_API_KEY` empty to stay on the fallbacks.
 
 ## 1. Database
@@ -89,7 +108,7 @@ Run the seed command once, from a shell on the same service, not on every boot.
 The browser needs the API address at **build** time.
 
 ```
-NEXT_PUBLIC_API_URL=https://your-api-host.example
+NEXT_PUBLIC_API_URL=https://kompact.app/rupashree-api
 ```
 
 On Vercel, set the project to this repo. Root Directory `apps/web`, install command
@@ -99,7 +118,8 @@ On Vercel, set the project to this repo. Root Directory `apps/web`, install comm
 This repo ships `apps/web/vercel.json` and a Vercel project with Root Directory
 `apps/web`, Node 22, and the build gate `pnpm vercel-build` (lint + typecheck + shared/web
 unit tests + Next build). Set `NEXT_PUBLIC_API_URL` to the real HTTPS API origin before the
-production build.
+production build. Vercel stores it as a sensitive variable, so `vercel env pull` shows it
+as empty even when the build receives the value.
 
 Output is the Next.js default. If Vercel asks for the root, keep it at the repository root so the shared package is visible. Set `NEXT_PUBLIC_API_URL` in the Vercel project before the first build. Changing it later means building again.
 
@@ -122,6 +142,6 @@ Postgres and Redis come up with the demo passwords from `.env.example`. The API 
 
 Log in with the three seeded users (see the README). Click through one file as the receiving officer, then the enquiry officer, then the BDO.
 
-Then replace `[LIVE_URL]` in the README with the real address.
+Set `WEB_ORIGIN` on the API to the exact web origin (comma-separated if there is more than one, as in the demo: the canonical Vercel alias and the project alias). A mismatch only breaks cookie-authenticated writes, so login and the queue can look healthy while every decision returns 403.
 
 Before this is used for anything other than the demo, change the seed passwords and `JWT_SECRET`, and do not load real Aadhaar, EPIC, or bank account numbers. The demo stores only the last four digits of an account, and those four digits are not sent to the model.
